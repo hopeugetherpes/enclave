@@ -25,7 +25,7 @@
     "libsodium-wrappers-sumo": "0.8.4",
     "lucide-react": "0.577.0",
     "next": "16.4.6",
-    "openpgp": "6.3.2",
+    "openpgp": "6.3.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "tailwind-merge": "3.7.0"
