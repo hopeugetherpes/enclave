@@ -169,7 +169,7 @@ Because encryption relies on exact byte-level fidelity, any discrepancy </u>make
 
 ## **3.2. Memory Fragmentation and Copying**
 
-[Safari’s JavaScript engine](https://trac.webkit.org/wiki/JavaScriptCore) often performs unnecessary internal copies of large binary buffers.
+[Safari’s JavaScript engine](https://docs.webkit.org/Deep%20Dive/JSC/JavaScriptCore.html) often performs unnecessary internal copies of large binary buffers.
 
 This has direct consequences:
 
