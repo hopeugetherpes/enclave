@@ -5,7 +5,6 @@ import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { generateAgeKeyPair, MAX_AGE_KEY_LENGTH } from "@/lib/age"
 import { downloadBlob } from "@/lib/download"
-import { ageLicenseNotices } from "@/upstream/browser-age/notices.mjs"
 
 export function AgeKeyInput({ value, onChange, disabled, kind }: {
   value: string
@@ -94,10 +93,6 @@ export function AgeKeyInput({ value, onChange, disabled, kind }: {
       {kind === "public" && <p className="text-xs text-muted-foreground">Uses ML-KEM-768 + X25519. The downloaded file is standard binary .age; its filename is not encrypted.</p>}
       {kind === "private" && <p className="text-xs text-muted-foreground">Use a native hybrid private key. The output is released only after the encrypted stream is authenticated.</p>}
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      <details className="text-xs text-muted-foreground">
-        <summary>Third-party licenses (age / Typage / noble / scure)</summary>
-        <pre className="mt-2 whitespace-pre-wrap max-h-60 overflow-y-auto">{ageLicenseNotices}</pre>
-      </details>
     </div>
   )
 }

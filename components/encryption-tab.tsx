@@ -3,6 +3,8 @@
 import { useState } from "react"
 import { FileUpload } from "@/components/file-upload"
 import { PasswordInput, isStrongPassword } from "@/components/password-input"
+import { AgeModeOptions } from "@/components/age-mode-options"
+import { AgeMode, encryptAgePasswordFile, encryptAgeDualFile } from "@/lib/age"
 import { AgeKeyInput } from "@/components/age-key-input"
 import { PGPKeyInput } from "@/components/pgp-key-input"
 import { FeaturesPanel } from "@/components/features-panel"
@@ -17,6 +19,7 @@ export function EncryptionTab() {
   const [password, setPassword] = useState("")
   const [pgpKey, setPgpKey] = useState("")
   const [ageKey, setAgeKey] = useState("")
+  const [ageMode, setAgeMode] = useState<AgeMode>("key")
   const [isEncrypting, setIsEncrypting] = useState(false)
   const [progress, setProgress] = useState(0)
   const [encryptedBlob, setEncryptedBlob] = useState<Blob | null>(null)
@@ -25,7 +28,7 @@ export function EncryptionTab() {
     if (
       !file ||
       (encryptionMethod === "password" && !isStrongPassword(password)) ||
-      (encryptionMethod === "pgp" && !pgpKey) || (encryptionMethod === "age" && !ageKey)
+      (encryptionMethod === "pgp" && !pgpKey) || (encryptionMethod === "age" && ((ageMode !== "password" && !ageKey) || (ageMode !== "key" && !isStrongPassword(password))))
     ) {
       return
     }
@@ -34,7 +37,11 @@ export function EncryptionTab() {
     setProgress(0)
 
     try {
-      const result = await encryptFile(
+      const result = encryptionMethod === "age" && ageMode === "password"
+        ? await encryptAgePasswordFile(file, password, setProgress)
+        : encryptionMethod === "age" && ageMode === "both"
+          ? await encryptAgeDualFile(file, ageKey, password, setProgress)
+          : await encryptFile(
         file,
         encryptionMethod === "password" ? password : encryptionMethod === "pgp" ? pgpKey : ageKey,
         encryptionMethod,
@@ -54,7 +61,7 @@ export function EncryptionTab() {
   const handleDownload = () => {
     if (!encryptedBlob || !file) return
     const originalName = sanitizeDownloadName(file.name, "file", 220)
-    downloadBlob(encryptedBlob, `${originalName}.${encryptionMethod === "age" ? "age" : "encrypted"}`)
+    downloadBlob(encryptedBlob, `${originalName}.${encryptionMethod === "age" ? ageMode === "both" ? "age.age" : "age" : "encrypted"}`)
   }
 
   const handleReset = () => {
@@ -102,7 +109,7 @@ export function EncryptionTab() {
           <div className="flex flex-wrap gap-3">
             <Button
               variant={encryptionMethod === "password" ? "default" : "outline"}
-              onClick={() => { setAgeKey(""); setEncryptionMethod("password") }}
+              onClick={() => { setAgeKey(""); setPassword(""); setEncryptionMethod("password") }}
               className="flex-1"
               disabled={isEncrypting}
             >
@@ -110,7 +117,7 @@ export function EncryptionTab() {
             </Button>
             <Button
               variant={encryptionMethod === "pgp" ? "default" : "outline"}
-              onClick={() => { setAgeKey(""); setEncryptionMethod("pgp") }}
+              onClick={() => { setAgeKey(""); setPassword(""); setEncryptionMethod("pgp") }}
               className="flex-1"
               disabled={isEncrypting}
             >
@@ -118,13 +125,14 @@ export function EncryptionTab() {
             </Button>
             <Button
               variant={encryptionMethod === "age" ? "default" : "outline"}
-              onClick={() => setEncryptionMethod("age")}
+              onClick={() => { setPassword(""); setEncryptionMethod("age") }}
               className="flex-1"
               disabled={isEncrypting}
             >
-              Post-Quantum Key
+              Age / Post-Quantum
             </Button>
           </div>
+          {encryptionMethod === "age" && <AgeModeOptions value={ageMode} disabled={isEncrypting} onChange={mode => { setAgeKey(""); setPassword(""); setAgeMode(mode) }} />}
         </div>
       )}
 
@@ -139,7 +147,7 @@ export function EncryptionTab() {
               3
             </div>
             <h3 className="font-semibold text-lg">
-              {encryptionMethod === "password" ? "Enter password" : encryptionMethod === "pgp" ? "Enter PGP public key" : "Enter hybrid age public key"}
+              {encryptionMethod === "password" ? "Enter password" : encryptionMethod === "pgp" ? "Enter PGP public key" : ageMode === "password" ? "Enter age password" : ageMode === "both" ? "Enter hybrid age key and file password" : "Enter hybrid age public key"}
             </h3>
           </div>
           {encryptionMethod === "password" ? (
@@ -150,7 +158,11 @@ export function EncryptionTab() {
               placeholder="Enter a strong password"
             />
           ) : encryptionMethod === "age" ? (
-            <AgeKeyInput value={ageKey} onChange={setAgeKey} disabled={isEncrypting} kind="public" />
+            <div className="space-y-4">
+              {ageMode !== "password" && <AgeKeyInput key={ageMode} value={ageKey} onChange={setAgeKey} disabled={isEncrypting} kind="public" />}
+              {ageMode !== "key" && <PasswordInput value={password} onChange={setPassword} disabled={isEncrypting}
+                placeholder="Enter age file password" showGuidance={true} />}
+            </div>
           ) : (
             <PGPKeyInput
               value={pgpKey}
@@ -180,7 +192,7 @@ export function EncryptionTab() {
             disabled={
               isEncrypting ||
               (encryptionMethod === "password" && !isStrongPassword(password)) ||
-              (encryptionMethod === "pgp" && !pgpKey) || (encryptionMethod === "age" && !ageKey)
+              (encryptionMethod === "pgp" && !pgpKey) || (encryptionMethod === "age" && ((ageMode !== "password" && !ageKey) || (ageMode !== "key" && !isStrongPassword(password))))
             }
             className="w-full"
             size="lg"

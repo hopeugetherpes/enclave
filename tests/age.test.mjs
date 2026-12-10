@@ -55,3 +55,39 @@ test("only native hybrid keys and bounded binary headers are accepted", async ()
   const ciphertext = await encryptAgeFile(file, recipient)
   await assert.rejects(decryptAgeFile(asAgeFile(ciphertext), "AGE-SECRET-KEY-1LEGACY"))
 })
+
+test("native age password encrypts the file itself, rejects a wrong password and tampering", async () => {
+  const { encryptAgePasswordFile, decryptAgePasswordFile } = await import("../lib/age.ts")
+  const password = "test-only long synthetic password #1"
+  const input = new Uint8Array(65537).map((_, i) => i % 251)
+  const encrypted = await encryptAgePasswordFile(new File([input], "payload.bin"), password)
+  assert.match(await encrypted.slice(0, 100).text(), /^age-encryption\.org\/v1\n-> scrypt \S+ 18\n/)
+  const result = await decryptAgePasswordFile(asAgeFile(encrypted), password)
+  assert.deepEqual(new Uint8Array(await result.blob.arrayBuffer()), input)
+  assert.equal(result.fileName, "payload.bin")
+  await assert.rejects(decryptAgePasswordFile(asAgeFile(encrypted), "wrong password"))
+  const bytes = new Uint8Array(await encrypted.arrayBuffer())
+  bytes[bytes.length - 1] ^= 1
+  await assert.rejects(decryptAgePasswordFile(asAgeFile(bytes), password))
+  const fake = "age-encryption.org/v1\n-> scrypt " + "A".repeat(22) + " 30\n" + "A".repeat(43) + "\n--- " + "A".repeat(43) + "\n"
+  await assert.rejects(decryptAgePasswordFile(asAgeFile(fake), password), /memory limit/)
+  await assert.rejects(encryptAgePasswordFile(new File([], "empty"), ""))
+})
+
+test("nested native age requires BOTH file password and hybrid private key", async () => {
+  const { encryptAgeDualFile, decryptAgeDualFile, decryptAgePasswordFile } = await import("../lib/age.ts")
+  const { recipient, identity } = await generateAgeKeyPair()
+  const wrong = await generateAgeKeyPair()
+  const password = "test-only long synthetic password #2"
+  const input = new File(["two independent layers"], "payload.txt")
+  const encrypted = new File([await encryptAgeDualFile(input, recipient, password)], "payload.txt.age.age")
+  await assert.rejects(decryptAgePasswordFile(encrypted, password))
+  await assert.rejects(decryptAgeDualFile(encrypted, wrong.identity, password))
+  const outer = await decryptAgeFile(encrypted, identity)
+  assert.match(await outer.blob.slice(0, 100).text(), /^age-encryption\.org\/v1\n-> scrypt /)
+  assert.equal(outer.fileName, "payload.txt.age")
+  await assert.rejects(decryptAgeDualFile(encrypted, identity, "wrong password"))
+  const result = await decryptAgeDualFile(encrypted, identity, password)
+  assert.equal(await result.blob.text(), await input.text())
+  assert.equal(result.fileName, input.name)
+})

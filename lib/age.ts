@@ -83,3 +83,75 @@ export async function decryptAgeFile(file: File, privateKey: string, onProgress?
     throw new Error("Age decryption failed. Check the private key and file integrity.")
   }
 }
+
+export type AgeMode = "key" | "password" | "both"
+export const AGE_SCRYPT_WORK_FACTOR = 18
+const SCRYPT_STANZA = /^-> scrypt [A-Za-z0-9+/]{22} ([1-9][0-9]?)$/
+
+function assertPassphrase(passphrase: string) {
+  if (typeof passphrase !== "string" || passphrase.length === 0 || passphrase.length > 4096) {
+    throw new Error("A non-empty passphrase of at most 4096 characters is required.")
+  }
+}
+
+// Bound untrusted KDF work before passing any attacker-controlled header into Typage.
+// Age's native password format has one scrypt stanza, never a mixed recipient list.
+async function assertPasswordHeader(file: Blob) {
+  const lines = (await file.slice(0, MAX_HEADER_BYTES).text()).split("\n")
+  const match = SCRYPT_STANZA.exec(lines[1] ?? "")
+  if (lines[0] !== "age-encryption.org/v1" || !match ||
+      !STANZA_BODY.test(lines[2] ?? "") || !HEADER_MAC.test(lines[3] ?? "") || lines.length < 5) {
+    throw new Error("Only native binary age passphrase files are supported.")
+  }
+  if (Number(match[1]) > AGE_SCRYPT_WORK_FACTOR) {
+    throw new Error("This age file exceeds Enclave's browser scrypt memory limit (logN 18).")
+  }
+}
+
+export async function encryptAgePasswordFile(file: File, passphrase: string, onProgress?: (p: number) => void): Promise<Blob> {
+  assertPassphrase(passphrase)
+  try {
+    const encrypter = new Encrypter()
+    encrypter.setPassphrase(passphrase)
+    encrypter.setScryptWorkFactor(AGE_SCRYPT_WORK_FACTOR)
+    const stream = await encrypter.encrypt(progressStream(file, onProgress))
+    const result = await new Response(stream).blob()
+    onProgress?.(100)
+    return new Blob([result], { type: "application/octet-stream" })
+  } catch {
+    throw new Error("Age password encryption failed. Check available memory.")
+  }
+}
+
+export async function decryptAgePasswordFile(file: File, passphrase: string, onProgress?: (p: number) => void) {
+  assertPassphrase(passphrase)
+  await assertPasswordHeader(file)
+  try {
+    const decrypter = new Decrypter()
+    decrypter.addPassphrase(passphrase)
+    const stream = await decrypter.decrypt(progressStream(file, onProgress))
+    const result = await new Response(stream).blob()
+    onProgress?.(100)
+    return {
+      blob: new Blob([result], { type: "application/octet-stream" }),
+      fileName: sanitizeDownloadName(file.name.replace(/\.age$/i, ""), "decrypted-file"),
+    }
+  } catch {
+    throw new Error("Age password decryption failed. Check the passphrase and file integrity.")
+  }
+}
+
+// Two independent native age envelopes: password-encrypted inside, hybrid outside.
+// No OR-recipient list, custom KEM or change to the age wire format.
+export async function encryptAgeDualFile(file: File, recipient: string, passphrase: string, onProgress?: (p: number) => void): Promise<Blob> {
+  parseKey(recipient, "public")
+  assertPassphrase(passphrase)
+  const inner = await encryptAgePasswordFile(file, passphrase, p => onProgress?.(Math.floor(p / 2)))
+  return encryptAgeFile(new File([inner], "inner.age"), recipient, p => onProgress?.(50 + Math.floor(p / 2)))
+}
+
+export async function decryptAgeDualFile(file: File, identity: string, passphrase: string, onProgress?: (p: number) => void) {
+  assertPassphrase(passphrase)
+  const inner = await decryptAgeFile(file, identity, p => onProgress?.(Math.floor(p / 2)))
+  return decryptAgePasswordFile(new File([inner.blob], inner.fileName), passphrase, p => onProgress?.(50 + Math.floor(p / 2)))
+}
