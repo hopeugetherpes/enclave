@@ -3,6 +3,9 @@
 import { useState } from "react"
 import { FileUpload } from "@/components/file-upload"
 import { PasswordInput } from "@/components/password-input"
+import { AgeModeOptions } from "@/components/age-mode-options"
+import { AgeMode, decryptAgePasswordFile, decryptAgeDualFile } from "@/lib/age"
+import { AgeKeyInput } from "@/components/age-key-input"
 import { PGPKeyInput } from "@/components/pgp-key-input"
 import { FeaturesPanel } from "@/components/features-panel"
 import { Button } from "@/components/ui/button"
@@ -12,9 +15,11 @@ import { downloadBlob } from "@/lib/download"
 
 export function DecryptionTab() {
   const [file, setFile] = useState<File | null>(null)
-  const [decryptionMethod, setDecryptionMethod] = useState<"password" | "pgp">("password")
+  const [decryptionMethod, setDecryptionMethod] = useState<"password" | "pgp" | "age">("password")
   const [password, setPassword] = useState("")
   const [pgpKey, setPgpKey] = useState("")
+  const [ageKey, setAgeKey] = useState("")
+  const [ageMode, setAgeMode] = useState<AgeMode>("key")
   const [pgpPassphrase, setPgpPassphrase] = useState("")
   const [isDecrypting, setIsDecrypting] = useState(false)
   const [progress, setProgress] = useState(0)
@@ -23,7 +28,7 @@ export function DecryptionTab() {
   const [showInvalidFileError, setShowInvalidFileError] = useState(false)
 
   const handleDecrypt = async () => {
-    if (!file || (decryptionMethod === "password" && !password) || (decryptionMethod === "pgp" && !pgpKey)) {
+    if (!file || (decryptionMethod === "password" && !password) || (decryptionMethod === "pgp" && !pgpKey) || (decryptionMethod === "age" && ((ageMode !== "password" && !ageKey) || (ageMode !== "key" && !password)))) {
       return
     }
 
@@ -32,9 +37,13 @@ export function DecryptionTab() {
     setShowInvalidFileError(false)
 
     try {
-      const result = await decryptFile(
+      const result = decryptionMethod === "age" && ageMode === "password"
+        ? await decryptAgePasswordFile(file, password, setProgress)
+        : decryptionMethod === "age" && ageMode === "both"
+          ? await decryptAgeDualFile(file, ageKey, password, setProgress)
+          : await decryptFile(
         file,
-        decryptionMethod === "password" ? password : pgpKey,
+        decryptionMethod === "password" ? password : decryptionMethod === "pgp" ? pgpKey : ageKey,
         decryptionMethod,
         (p) => setProgress(p),
         decryptionMethod === "pgp" ? pgpPassphrase : undefined,
@@ -50,6 +59,7 @@ export function DecryptionTab() {
       }
     } finally {
       setPassword("")
+      setAgeKey("")
       setPgpKey("")
       setPgpPassphrase("")
       setIsDecrypting(false)
@@ -64,6 +74,7 @@ export function DecryptionTab() {
   const handleReset = () => {
     setFile(null)
     setPassword("")
+    setAgeKey("")
     setPgpKey("")
     setPgpPassphrase("")
     setDecryptedBlob(null)
@@ -121,10 +132,10 @@ export function DecryptionTab() {
             </div>
             <h3 className="font-semibold text-lg">Select decryption method</h3>
           </div>
-          <div className="flex gap-3">
+          <div className="flex flex-wrap gap-3">
             <Button
               variant={decryptionMethod === "password" ? "default" : "outline"}
-              onClick={() => setDecryptionMethod("password")}
+              onClick={() => { setAgeKey(""); setPassword(""); setDecryptionMethod("password") }}
               className="flex-1"
               disabled={isDecrypting}
             >
@@ -132,13 +143,22 @@ export function DecryptionTab() {
             </Button>
             <Button
               variant={decryptionMethod === "pgp" ? "default" : "outline"}
-              onClick={() => setDecryptionMethod("pgp")}
+              onClick={() => { setAgeKey(""); setPassword(""); setDecryptionMethod("pgp") }}
               className="flex-1"
               disabled={isDecrypting}
             >
               PGP Key
             </Button>
+            <Button
+              variant={decryptionMethod === "age" ? "default" : "outline"}
+              onClick={() => { setPassword(""); setDecryptionMethod("age") }}
+              className="flex-1"
+              disabled={isDecrypting}
+            >
+              Age / Post-Quantum
+            </Button>
           </div>
+          {decryptionMethod === "age" && <AgeModeOptions value={ageMode} disabled={isDecrypting} onChange={mode => { setAgeKey(""); setPassword(""); setAgeMode(mode) }} />}
         </div>
       )}
 
@@ -153,7 +173,7 @@ export function DecryptionTab() {
               3
             </div>
             <h3 className="font-semibold text-lg">
-              {decryptionMethod === "password" ? "Enter password" : "Enter PGP private key"}
+              {decryptionMethod === "password" ? "Enter password" : decryptionMethod === "pgp" ? "Enter PGP private key" : ageMode === "password" ? "Enter age password" : ageMode === "both" ? "Enter hybrid age key and file password" : "Enter hybrid age private key"}
             </h3>
           </div>
           {decryptionMethod === "password" ? (
@@ -164,6 +184,12 @@ export function DecryptionTab() {
               placeholder="Enter your password"
               showGuidance={false}
             />
+          ) : decryptionMethod === "age" ? (
+            <div className="space-y-4">
+              {ageMode !== "password" && <AgeKeyInput key={ageMode} value={ageKey} onChange={setAgeKey} disabled={isDecrypting} kind="private" />}
+              {ageMode !== "key" && <PasswordInput value={password} onChange={setPassword} disabled={isDecrypting}
+                placeholder="Enter age file password" showGuidance={false} />}
+            </div>
           ) : (
             <div className="space-y-3">
               <PGPKeyInput
@@ -205,7 +231,7 @@ export function DecryptionTab() {
           <Button
             onClick={handleDecrypt}
             disabled={
-              isDecrypting || (decryptionMethod === "password" && !password) || (decryptionMethod === "pgp" && !pgpKey)
+              isDecrypting || (decryptionMethod === "password" && !password) || (decryptionMethod === "pgp" && !pgpKey) || (decryptionMethod === "age" && ((ageMode !== "password" && !ageKey) || (ageMode !== "key" && !password)))
             }
             className="w-full"
             size="lg"

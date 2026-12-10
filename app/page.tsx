@@ -69,7 +69,7 @@ export default function HomePage() {
           <div className="text-sm">
             <p className="font-medium text-foreground mb-1">100% Client-Side Processing</p>
             <p className="text-muted-foreground">
-              Password encryption uses Libsodium and PGP mode uses OpenPGP.js. Files, passwords, and keys are processed
+              Password encryption uses Libsodium, PGP mode uses OpenPGP.js, and the experimental post-quantum mode uses local age code. Files, passwords, and keys are processed
               locally and are never uploaded by Enclave.
             </p>
           </div>
@@ -119,7 +119,7 @@ export default function HomePage() {
               >
                 CC0
               </a>{" "}
-              Public Domain - No Copyright Required
+              Enclave code — public domain; third-party licenses apply
             </p>
             <p className="mt-1 text-xs" data-offline-download>
               <a

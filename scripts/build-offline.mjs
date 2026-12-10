@@ -281,7 +281,9 @@ for (const script of [...externalScripts].reverse()) {
 
 const runner = `
 <script data-enclave-runner>
-(() => {
+// Defer until document.currentScript is null. Otherwise Turbopack sees this
+// inline runner instead of the queued original chunk URL and fails to hydrate.
+setTimeout(() => {
   const chunks = [...document.querySelectorAll('script[type="application/x-enclave-chunk"]')]
   const runtimeIndex = chunks.findIndex((chunk) => chunk.dataset.runtime === "true")
   const queuedPaths = chunks
@@ -306,7 +308,7 @@ const runner = `
     ;(0, eval)(chunk.textContent + "\\n//# sourceURL=" + source)
     chunk.remove()
   }
-})()
+})
 </script>`
 
 html = html.replace("</body>", `${runner}</body>`)

@@ -8,7 +8,7 @@ EventSource, and beacon connections, and prevents remote scripts, images, fonts,
 
 Loading <https://enclave.anatole.co> still creates ordinary HTTPS requests for the page and its same-origin static
 assets. The hosting provider can therefore observe connection metadata such as IP address, time, requested path, and
-user agent. Files, passwords, PGP keys, filenames, and decrypted content are never sent by the application.
+user agent. Files, passwords, PGP and age keys, filenames, and decrypted content are never sent by the application.
 
 Following a link to GitHub or another site creates a request to that site. Enclave uses a no-referrer policy and
 `rel="noreferrer"` so the destination does not receive the Enclave page URL as a referrer.
@@ -26,6 +26,8 @@ resources.
 - Legacy Enclave files supported for decryption stored their filename, media type, and size in plaintext metadata.
 - OpenPGP ciphertext is recognizable as OpenPGP data. Recipient-key information may be discoverable from ordinary
   OpenPGP packet metadata unless the protocol and key configuration hide it.
+- Experimental age output is standard binary age ciphertext. The visible downloaded filename is not encrypted, and the
+  number and types of recipient stanzas are visible; only the payload is encrypted.
 
 ## Security boundaries
 
@@ -36,7 +38,7 @@ best-effort basis after use, but the browser and runtime may retain internal cop
 
 Authenticated decryption proves that ciphertext was not altered under the password or recipient key. It does not scan
 the recovered file for malware. Password mode does not identify the sender, and Enclave's OpenPGP mode encrypts but does
-not sign files. Verify public-key fingerprints out of band and treat unexpected decrypted files as untrusted.
+not sign files. The experimental age mode also provides no sender authentication. Verify public-key fingerprints out of band and treat unexpected decrypted files as untrusted.
 
 There is no password recovery, escrow, or server-side copy. Losing the password or usable private key permanently loses
 access to the data.

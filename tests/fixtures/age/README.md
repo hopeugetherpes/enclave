@@ -1,0 +1,1 @@
+Public interoperability test fixture. The test-only identity is from age v1.4.0's cmd/age/testdata/hybrid.txt; do not use it to protect real data. fixture.age was produced by the official age v1.4.0 Linux CLI from plaintext.txt using recipient.txt.

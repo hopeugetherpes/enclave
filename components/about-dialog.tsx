@@ -51,7 +51,7 @@ export function AboutDialog({ open, onOpenChange }: AboutDialogProps) {
                 <h4 className="font-medium mb-1">Strong Encryption</h4>
                 <p className="text-sm text-muted-foreground">
                   Uses XChaCha20-Poly1305 encryption with Argon2id key derivation for password-based encryption, and
-                  OpenPGP for public key encryption.
+                  OpenPGP for public key encryption. An experimental native age mode uses ML-KEM-768 + X25519.
                 </p>
               </div>
             </div>
@@ -78,7 +78,8 @@ export function AboutDialog({ open, onOpenChange }: AboutDialogProps) {
               <li>Moderate Argon2id parameters for newly encrypted password files</li>
               <li>Libsodium for password encryption, random values, and key derivation</li>
               <li>OpenPGP.js for PGP encryption and decryption</li>
-              <li>Chunked processing in password mode; PGP mode is limited by available memory</li>
+              <li>Hybrid age encryption via the checked-in Typage browser engine (experimental)</li>
+              <li>Chunked processing in password and age modes; practical limits depend on browser memory</li>
             </ul>
           </div>
 
