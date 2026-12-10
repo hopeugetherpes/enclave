@@ -1,6 +1,8 @@
 // Maintenance-only smoke test. Use an existing Playwright installation, not an
 // application dependency. Example: PLAYWRIGHT_MODULE=/absolute/path/to/playwright/index.mjs
-// CHROMIUM_EXECUTABLE=/path/to/chrome node scripts/test-age-browser.mjs
+// BROWSER_ENGINE=firefox node scripts/test-age-browser.mjs
+// BROWSER_ENGINE=webkit BROWSER_HEADLESS=false node scripts/test-age-browser.mjs
+// BROWSER_EXECUTABLE=/path/to/chrome is optional; CHROMIUM_EXECUTABLE is a legacy alias.
 import assert from "node:assert/strict"
 import { readFile, mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
@@ -9,15 +11,22 @@ import { pathToFileURL } from "node:url"
 
 const modulePath = process.env.PLAYWRIGHT_MODULE
 if (!modulePath) throw new Error("Set PLAYWRIGHT_MODULE to an existing Playwright index.mjs")
-const { chromium } = await import(pathToFileURL(modulePath).href)
-const browser = await chromium.launch({
-  headless: true,
-  ...(process.env.CHROMIUM_EXECUTABLE ? { executablePath: process.env.CHROMIUM_EXECUTABLE } : {}),
-  args: ["--no-sandbox", "--disable-dev-shm-usage"],
+const engines = await import(pathToFileURL(modulePath).href)
+const engine = process.env.BROWSER_ENGINE || "chromium"
+if (!["chromium", "firefox", "webkit"].includes(engine)) throw new Error("Unsupported Playwright engine")
+const executablePath = process.env.BROWSER_EXECUTABLE || (engine === "chromium" ? process.env.CHROMIUM_EXECUTABLE : undefined)
+const browser = await engines[engine].launch({
+  headless: process.env.BROWSER_HEADLESS !== "false",
+  ...(executablePath ? { executablePath } : {}),
+  ...(engine === "chromium" ? { args: ["--no-sandbox", "--disable-dev-shm-usage"] } : {}),
 })
+console.log("Testing " + engine + " " + browser.version())
 const temp = await mkdtemp(join(tmpdir(), "enclave-age-smoke-"))
 try {
-  const context = await browser.newContext({ acceptDownloads: true, offline: true })
+  // WebKit's offline emulation also blocks file:// navigation. Explicitly block
+  // all HTTP(S) requests for every engine instead; fail if any are attempted.
+  const context = await browser.newContext({ acceptDownloads: true, serviceWorkers: "block" })
+  await context.route(/^https?:/i, route => route.abort("internetdisconnected"))
   const page = await context.newPage()
   page.setDefaultTimeout(90000)
   const network = []
@@ -25,7 +34,7 @@ try {
   page.on("dialog", async d => { console.error(d.message()); await d.dismiss() })
   const offline = pathToFileURL(resolve("out/enclave.html")).href
   await page.goto(offline)
-  const data = Buffer.from("Offline post-quantum smoke test\n")
+  const data = Buffer.alloc(196609).map((_, i) => i % 251)
   await page.getByLabel("Choose a file", { exact: true }).setInputFiles({ name: "test.txt", mimeType: "text/plain", buffer: data })
   await page.getByRole("button", { name: "Age / Post-Quantum", exact: true }).click()
   await page.getByRole("button", { name: "Generate hybrid key pair", exact: true }).click()
@@ -89,7 +98,7 @@ try {
     console.log("Offline browser: " + mode + " round trip")
   }
   assert.deepEqual(network, [])
-  console.log("Offline browser: hybrid generation, key download, encryption, decryption, no HTTP(S) requests")
+  console.log("PASS " + engine + " " + browser.version() + ": hybrid generation, key download, all three modes byte-for-byte, no HTTP(S) requests")
 } finally {
   await browser.close()
   await rm(temp, { recursive: true, force: true })
