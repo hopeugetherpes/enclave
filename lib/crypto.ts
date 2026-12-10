@@ -1,5 +1,6 @@
 import _sodium from "libsodium-wrappers-sumo"
 import * as openpgp from "openpgp"
+import { encryptAgeFile, decryptAgeFile } from "./age.ts"
 import { sanitizeDownloadName } from "./download.ts"
 
 const STREAM_CHUNK_SIZE = 4 * 1024 * 1024
@@ -88,9 +89,10 @@ function parseMetadata(bytes: Uint8Array) {
 export async function encryptFile(
   file: File,
   secret: string,
-  method: "password" | "pgp",
+  method: "password" | "pgp" | "age",
   onProgress?: (progress: number) => void,
 ): Promise<Blob> {
+  if (method === "age") return encryptAgeFile(file, secret, onProgress)
   return method === "password"
     ? encryptFileWithPassword(file, secret, onProgress)
     : encryptFileWithPGP(file, secret, onProgress)
@@ -99,10 +101,11 @@ export async function encryptFile(
 export async function decryptFile(
   file: File,
   secret: string,
-  method: "password" | "pgp",
+  method: "password" | "pgp" | "age",
   onProgress?: (progress: number) => void,
   pgpPassphrase?: string,
 ): Promise<{ blob: Blob; fileName: string }> {
+  if (method === "age") return decryptAgeFile(file, secret, onProgress)
   return method === "password"
     ? decryptFileWithPassword(file, secret, onProgress)
     : decryptFileWithPGP(file, secret, onProgress, pgpPassphrase)

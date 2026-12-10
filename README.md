@@ -4,6 +4,10 @@
 
 Enclave is a privacy-focused lightweight encryption web-app that allows you to encrypt and decrypt any file type locally in your browser without any data ever leaving your device. Built with security and privacy as core principles.
 
+## Experimental browser age integration
+
+This branch adds an optional native hybrid age mode (ML-KEM-768 + X25519). It interoperates with age v1.4.0, using the locally checked-in Typage implementation; see [upstream/browser-age/README.md](upstream/browser-age/README.md) for source provenance, licenses, and limitations. The existing Password and PGP formats are unchanged. This branch is not a production release.
+
 ## Purpose
 
 Enclave provides authenticated XChaCha20-Poly1305 password encryption and OpenPGP public-key encryption for any file type. Files, passwords, and keys remain inside the browser throughout encryption and decryption.
