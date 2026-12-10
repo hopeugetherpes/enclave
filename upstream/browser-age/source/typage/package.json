@@ -55,7 +55,7 @@
         "typedoc-plugin-markdown": "4.9.0",
         "typescript": "5.9.3",
         "typescript-eslint": "8.50.0",
-        "vitest": "4.0.16",
+        "vitest": "4.1.11",
         "webdriverio": "9.21.0"
     },
     "author": "Filippo Valsorda <npm@filippo.io> (https://filippo.io)",
