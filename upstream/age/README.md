@@ -1,4 +1,4 @@
-# Vendored age source
+# Upstream age source
 
 This directory contains an unmodified snapshot of the upstream age Go reference implementation, retained locally for future interoperability and post-quantum integration work.
 
@@ -26,7 +26,7 @@ age v1.4.0 defaults to hybrid ML-KEM-768 + X25519 key generation. The snapshot i
 From the Enclave repository root:
 
 ```sh
-git rev-parse HEAD:vendor/age/v1.4.0
+git rev-parse HEAD:upstream/age/v1.4.0
 ```
 
 The expected tree ID is `eeb1456938c1ea82da3c9837d48b859b16f936ff`. Compare it with the original release's Git tree before updating the snapshot.
