@@ -9,6 +9,7 @@ SHA-256 of the tested HTML:
 
 | Browser / engine | Hybrid ML-KEM-768 + X25519 | Passphrase | Hybrid + passphrase | Download verification |
 | --- | --- | --- | --- | --- |
+| Headless Chromium 158.0.8127.0 (Blink, Playwright) | Pass | Pass | Pass | Saved file |
 | Playwright Firefox 151.0 (Gecko) | Pass | Pass | Pass | Saved file |
 | Mozilla Firefox 162.0 (Gecko) | Pass | Pass | Pass | Saved file |
 | Zen 1.26b (Gecko 162) | Pass | Pass | Pass | Saved file |
@@ -25,6 +26,13 @@ directly from disk. Playwright blocked HTTP(S) requests and checked that none
 were attempted; Gecko and Ladybird checked page resource entries and Gecko
 used an unreachable network proxy. These checks cover application traffic,
 not browser telemetry or background networking.
+
+Chromium was initially validated during PR #85 and retested on 2026-12-10
+with the cross-browser smoke test in PR #87. The retest used headless
+Chromium 158.0.8127.0 and verified hybrid key generation, private key
+file download, all three encryption/decryption round trips (byte-for-byte),
+and zero HTTP(S) requests from the offline application. This validates
+Blink in the tested configuration, not every Chromium-based browser.
 
 Ladybird's WebDriver could not start in the restricted test environment
 because Unix-domain socket creation was denied. The actual Ladybird UI was
@@ -80,7 +88,8 @@ synthetic data and ephemeral keys only.
 
 These are functional smoke tests, not an independent security audit or
 a proof of cryptographic security. No native Apple Safari on macOS/iOS,
-Orion, Tor Browser, LibreWolf, or other unlisted fork was tested. WebKit
+Orion, Tor Browser, LibreWolf, Google Chrome, Brave, Microsoft Edge,
+Vivaldi, Opera, or other unlisted browser/fork was tested directly. WebKit
 GTK/WPE results are evidence for the engine, not a guarantee of Safari
 compatibility: OS integrations and browser ports differ.
 Ladybird remains an evolving browser; successful tests do not establish
