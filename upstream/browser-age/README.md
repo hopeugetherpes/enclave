@@ -20,7 +20,7 @@ The script copies only local source inputs into a temporary directory, invokes t
 - Native .age binary payloads; the output filename is outside the cryptographic payload, unlike Enclave's Password mode. Rename sensitive filenames before transferring the ciphertext. No sender authentication.
 - Streamed input and authenticated chunk processing; output is collected as a Blob before download. Memory limits still depend on the browser. Decryption never exposes a partially authenticated download.
 - Key generation is local using the upstream hybrid API. Private identity files are plaintext; store securely. JavaScript cannot guarantee erasure of secrets from process memory.
-- The existing Password and PGP modes remain unchanged. Production release and broader browser/audit validation are separate from this experimental branch.
+- The existing Password and PGP modes remain unchanged. The age modes are experimental; broader browser validation and an independent security audit remain outstanding.
 
 ## Interoperability
 

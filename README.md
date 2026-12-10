@@ -6,7 +6,7 @@ Enclave is a privacy-focused lightweight encryption web-app that allows you to e
 
 ## Experimental browser age integration
 
-This branch adds optional native age encryption: hybrid post-quantum keys (ML-KEM-768 + X25519), symmetric passphrase-only encryption (scrypt + ChaCha20-Poly1305), and a two-layer hybrid key + file passphrase mode. The last mode requires both secrets and produces a nested .age.age file; private key export remains unchanged. It interoperates with age v1.4.0, using the locally checked-in Typage implementation; see [upstream/browser-age/README.md](upstream/browser-age/README.md) for source provenance, licenses, and limitations. The existing Password and PGP formats are unchanged. This branch is not a production release.
+Enclave offers optional experimental native age encryption: hybrid post-quantum keys (ML-KEM-768 + X25519), symmetric passphrase-only encryption (scrypt + ChaCha20-Poly1305), and a two-layer hybrid key + file passphrase mode. The last mode requires both secrets and produces a nested .age.age file; private key export remains unchanged. It interoperates with age v1.4.0, using the locally checked-in Typage implementation; see [upstream/browser-age/README.md](upstream/browser-age/README.md) for source provenance, licenses, and limitations. The existing Password and PGP formats are unchanged. These age modes are experimental and have not undergone an independent security audit.
 
 ## Purpose
 
