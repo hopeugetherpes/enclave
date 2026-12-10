@@ -20,7 +20,10 @@ export function AgeModeOptions({ value, onChange, disabled }: { value: AgeMode; 
           <input type="radio" name={groupName} value={option.value} checked={value === option.value}
             onChange={() => onChange(option.value)} className="mt-1 accent-primary" />
           <span>
-            <span className="block font-medium text-sm">{option.title}</span>
+            <span className="flex flex-wrap items-center gap-2 font-medium text-sm">
+              {option.title}
+              <span className="rounded-full border px-2 py-0.5 text-xs font-normal text-muted-foreground">Experimental</span>
+            </span>
             <span className="block text-xs text-muted-foreground">{option.description}</span>
           </span>
         </label>
