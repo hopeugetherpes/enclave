@@ -18,8 +18,7 @@ export default function HomePage() {
         rel="noopener noreferrer"
         className="block w-full bg-neutral-600 px-4 py-2 text-center text-sm font-medium leading-5 text-white transition-colors hover:bg-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white"
       >
-        Safari and browsers on iPhone may fail on large files because of WebKit memory limits. Use the signed offline
-        edition in a current desktop browser for sensitive or large files.
+        Safari and browsers on iPhone may fail on large files because of WebKit memory limits.
       </a>
 
       {/* Header */}
