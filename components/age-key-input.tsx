@@ -90,8 +90,8 @@ export function AgeKeyInput({ value, onChange, disabled, kind }: {
           }}>Discard generated key pair</Button>
         </div>
       )}
-      {kind === "public" && <p className="text-xs text-muted-foreground">Uses ML-KEM-768 + X25519. The downloaded file is standard binary .age; its filename is not encrypted.</p>}
-      {kind === "private" && <p className="text-xs text-muted-foreground">Use a native hybrid private key. The output is released only after the encrypted stream is authenticated.</p>}
+      {kind === "public" && <p className="text-xs text-muted-foreground">Uses ML-KEM-768 + X25519. The downloaded file is standard binary .age; its filename is not encrypted. See '{<a href="https://github.com/hopeugetherpes/enclave/tree/main/upstream" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">Age</a>}' for post-quantum encryption.</p>}
+      {kind === "private" && <p className="text-xs text-muted-foreground">Use a native hybrid private key. The output is released only after the encrypted stream is authenticated. Uses ML-KEM-768 + X25519. The encrypted file is standard binary .age; its filename is not encrypted. See '{<a href="https://github.com/hopeugetherpes/enclave/tree/main/upstream" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">Age</a>}' for post-quantum encryption.</p>}
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     </div>
   )

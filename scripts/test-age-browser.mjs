@@ -36,7 +36,7 @@ try {
   await page.goto(offline)
   const data = Buffer.alloc(196609).map((_, i) => i % 251)
   await page.getByLabel("Choose a file", { exact: true }).setInputFiles({ name: "test.txt", mimeType: "text/plain", buffer: data })
-  await page.getByRole("button", { name: "Age / Post-Quantum", exact: true }).click()
+  await page.getByRole("button", { name: "Post-Quantum Encryption", exact: true }).click()
   await page.getByRole("button", { name: "Generate hybrid key pair", exact: true }).click()
   const keyDownload = page.waitForEvent("download")
   await page.getByRole("button", { name: "Download private key", exact: true }).click()
@@ -53,7 +53,7 @@ try {
   await encrypted.saveAs(cipherPath)
   await page.getByRole("button", { name: "Decryption", exact: true }).click()
   await page.getByLabel("Choose a file", { exact: true }).setInputFiles(cipherPath)
-  await page.getByRole("button", { name: "Age / Post-Quantum", exact: true }).click()
+  await page.getByRole("button", { name: "Post-Quantum Encryption", exact: true }).click()
   await page.getByPlaceholder("AGE-SECRET-KEY-PQ-1…").fill(await readFile(identityPath, "utf8"))
   await page.getByRole("button", { name: "Decrypt File", exact: true }).click()
   const decryptedDownload = page.waitForEvent("download")
@@ -67,10 +67,10 @@ try {
   const publicKey = (await import("../upstream/browser-age/age-engine.mjs")).identityToRecipient
   const recipient = await publicKey((await readFile(identityPath, "utf8")).trim())
   for (const mode of ["password", "both"]) {
-    const option = mode === "password" ? /^Post-Quantum Password/ : /^Post-Quantum Key \+ Password/
+    const option = mode === "password" ? /^Password/ : /^Key \+ Password/
     await page.goto(offline)
     await page.getByLabel("Choose a file", { exact: true }).setInputFiles({ name: "test.txt", mimeType: "text/plain", buffer: data })
-    await page.getByRole("button", { name: "Age / Post-Quantum", exact: true }).click()
+    await page.getByRole("button", { name: "Post-Quantum Encryption", exact: true }).click()
     await page.getByRole("radio", { name: option }).check()
     if (mode === "both") await page.getByPlaceholder("age1pq1…").fill(recipient)
     await page.getByPlaceholder("Enter age file password").fill(password)
@@ -84,7 +84,7 @@ try {
     await artifact.saveAs(path)
     await page.getByRole("button", { name: "Decryption", exact: true }).click()
     await page.getByLabel("Choose a file", { exact: true }).setInputFiles(path)
-    await page.getByRole("button", { name: "Age / Post-Quantum", exact: true }).click()
+    await page.getByRole("button", { name: "Post-Quantum Encryption", exact: true }).click()
     await page.getByRole("radio", { name: option }).check()
     if (mode === "both") await page.getByPlaceholder("AGE-SECRET-KEY-PQ-1…").fill(await readFile(identityPath, "utf8"))
     await page.getByPlaceholder("Enter age file password").fill(password)

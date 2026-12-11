@@ -4,9 +4,9 @@ import { useId } from "react"
 import type { AgeMode } from "@/lib/age"
 
 const options: { value: AgeMode; title: string; description: string }[] = [
-  { value: "key", title: "Post-Quantum Key", description: "Hybrid ML-KEM-768 + X25519. Private key required." },
-  { value: "password", title: "Post-Quantum Password (symmetric)", description: "Native age password encryption (scrypt + ChaCha20-Poly1305). No key pair needed." },
-  { value: "both", title: "Post-Quantum Key + Password", description: "Two nested age layers. Both the private key and file password are required." },
+  { value: "key", title: "Key", description: "Hybrid ML-KEM-768 + X25519. Private key required." },
+  { value: "password", title: "Password (symmetric)", description: "Native age password encryption (scrypt + ChaCha20-Poly1305). No key pair needed." },
+  { value: "both", title: "Key + Password", description: "Two nested age layers. Both the private key and file password are required." },
 ]
 
 export function AgeModeOptions({ value, onChange, disabled }: { value: AgeMode; onChange: (mode: AgeMode) => void; disabled: boolean }) {

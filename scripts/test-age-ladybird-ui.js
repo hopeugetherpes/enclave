@@ -13,7 +13,7 @@
  const grab=async(label)=>{download=null;await click(label);return await wait(()=>download,label)}
  const upload=async(blob,name)=>{const i=await wait(()=>document.querySelector('input[aria-label="Choose a file"]'),'file input');const dt=new DataTransfer();dt.items.add(new File([blob],name));i.files=dt.files;i.dispatchEvent(new Event('change',{bubbles:true}));await delay(80)}
  const fill=async(sel,value)=>{const i=await wait(()=>document.querySelector(sel),sel);const P=i instanceof HTMLTextAreaElement?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;Object.getOwnPropertyDescriptor(P,'value').set.call(i,value);i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}));await delay(80)}
- const choose=async mode=>{await click('Age / Post-Quantum');const i=await wait(()=>document.querySelector('input[type=radio][value="'+mode+'"]'),mode);i.click();await delay(80)}
+ const choose=async mode=>{await click('Post-Quantum Encryption');const i=await wait(()=>document.querySelector('input[type=radio][value="'+mode+'"]'),mode);i.click();await delay(80)}
  const input=new Uint8Array(196609).map((_,i)=>i%251),pw='Synthetic browser test #2026 password'
  try {
  for(const mode of ['key','password','both']){

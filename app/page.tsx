@@ -69,7 +69,7 @@ export default function HomePage() {
           <div className="text-sm">
             <p className="font-medium text-foreground mb-1">100% Client-Side Processing</p>
             <p className="text-muted-foreground">
-              Choose Password (Libsodium), PGP Key (OpenPGP.js), or Age / Post-Quantum (Experimental).
+              Choose between Password, PGP Key, or Age for post-quantum encryption (this feature is experimental).
               Age supports a hybrid key, a symmetric file password, or both. Files, passwords, and keys are processed
               locally and are never uploaded by Enclave.
             </p>
