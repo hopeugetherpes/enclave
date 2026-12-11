@@ -8,7 +8,7 @@ To reproduce the bundle, use esbuild 0.27.2 (a maintenance-only executable; not 
 
     ESBUILD=/path/to/esbuild node upstream/browser-age/rebuild.mjs
 
-The script copies only local source inputs into a temporary directory, invokes the pinned executable, and compares the resulting bytes. It makes no downloads. The bundle is generated with platform=browser, format=esm, target=es2023 and legal-comments=inline. Any code changes require explicit review and regeneration. Because these dependencies are checked in rather than declared in package.json, maintainers must monitor their exact versions and security advisories independently of Dependabot.
+The script copies only local source inputs into a temporary directory, invokes the pinned executable, and compares the resulting bytes. It makes no downloads. The bundle is generated with platform=browser, format=esm, target=es2023 and legal-comments=inline. Any code changes require explicit review and regeneration. Because these dependencies are checked in rather than declared in package.json, CI queries their exact published versions through the npm advisory endpoint on pushes, PRs and a weekly schedule, using scripts/audit-upstream.mjs. This complements, not replaces, upstream security monitoring and review.
 
 ## Scope of the experimental integration
 
@@ -17,7 +17,7 @@ The script copies only local source inputs into a temporary directory, invokes t
 - The combined mode creates two independent native age envelopes: passphrase inside, hybrid outside. Both secrets are required to obtain plaintext. The output ends in .age.age; decrypt in reverse order. A hybrid-only decryption yields only the inner ciphertext, not the original file.
 - No fallback to X25519-only, tagged, SSH or mixed recipient modes. No new dependency or custom cryptographic primitive.
 - Encryption to a single recipient; decryption accepts up to 32 native hybrid recipients, with a bounded 64 KiB header.
-- Native .age binary payloads; the output filename is outside the cryptographic payload, unlike Enclave's Password mode. Rename sensitive filenames before transferring the ciphertext. No sender authentication.
+- Native .age binary payloads; the output filename is outside the cryptographic payload, unlike Enclave's Password mode. Enclave defaults to opaque names; keep the original name separately or explicitly opt in to revealing it. Recovered age filenames are not authenticated. No sender authentication.
 - Streamed input and authenticated chunk processing; output is collected as a Blob before download. Memory limits still depend on the browser. Decryption never exposes a partially authenticated download.
 - Key generation is local using the upstream hybrid API. Private identity files are plaintext; store securely. JavaScript cannot guarantee erasure of secrets from process memory.
 - The existing Password and PGP modes remain unchanged. The age modes are experimental; see the [browser compatibility report](../../docs/BROWSER_COMPATIBILITY.md) for tested engines and remaining coverage. An independent security audit remains outstanding.

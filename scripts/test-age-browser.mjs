@@ -46,6 +46,7 @@ try {
   await page.getByRole("button", { name: "I saved the private key — use this public key", exact: true }).click()
   await page.getByRole("button", { name: "Encrypt File", exact: true }).click()
   const encryptedDownload = page.waitForEvent("download")
+  await page.getByRole("checkbox", { name: /Include the original filename/ }).check()
   await page.getByRole("button", { name: "Download Encrypted File", exact: true }).click()
   const encrypted = await encryptedDownload
   assert.equal(encrypted.suggestedFilename(), "test.txt.age")
@@ -76,6 +77,7 @@ try {
     await page.getByPlaceholder("Enter age file password").fill(password)
     await page.getByRole("button", { name: "Encrypt File", exact: true }).click()
     const download = page.waitForEvent("download")
+    await page.getByRole("checkbox", { name: /Include the original filename/ }).check()
     await page.getByRole("button", { name: "Download Encrypted File", exact: true }).click()
     const artifact = await download
     const name = mode === "both" ? "test.txt.age.age" : "test.txt.age"

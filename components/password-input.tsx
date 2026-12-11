@@ -91,8 +91,7 @@ export function PasswordInput({
       </Button>
       {showGuidance && (
         <p id="password-guidance" className="mt-2 text-xs text-muted-foreground">
-          Use at least 16 characters, including an uppercase letter, a number, and a symbol. A password manager is
-          recommended.
+          Use a long, unique, randomly generated password or passphrase. The minimum (16 characters, uppercase, number and symbol) is not a guarantee of strength. A password manager is recommended.
         </p>
       )}
     </div>

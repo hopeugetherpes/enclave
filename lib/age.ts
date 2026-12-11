@@ -78,6 +78,7 @@ export async function decryptAgeFile(file: File, privateKey: string, onProgress?
     return {
       blob: new Blob([result], { type: "application/octet-stream" }),
       fileName: sanitizeDownloadName(file.name.replace(/\.age$/i, ""), "decrypted-file"),
+      filenameTrust: "external" as const,
     }
   } catch {
     throw new Error("Age decryption failed. Check the private key and file integrity.")
@@ -135,6 +136,7 @@ export async function decryptAgePasswordFile(file: File, passphrase: string, onP
     return {
       blob: new Blob([result], { type: "application/octet-stream" }),
       fileName: sanitizeDownloadName(file.name.replace(/\.age$/i, ""), "decrypted-file"),
+      filenameTrust: "external" as const,
     }
   } catch {
     throw new Error("Age password decryption failed. Check the passphrase and file integrity.")

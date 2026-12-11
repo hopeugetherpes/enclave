@@ -1,110 +1,94 @@
-# Security review — 2026-12-08
+# Enclave security review — 2026-12-11
 
-**Project:** Enclave v3.0.3  
-**Reviewed source:** [`c9a43317f192531aaa81ea180ebbed31705cae94`](https://github.com/hopeugetherpes/enclave/tree/c9a43317f192531aaa81ea180ebbed31705cae94) (`main`)  
-**Method:** Maintainer-requested, AI-assisted engineering security review; source inspection, dependency advisory checks, local builds, synthetic cryptographic tests, release metadata and public HTTP response inspection. This is not an independent cryptographic audit, a penetration test, or a guarantee of security.
+**Baseline:** Enclave v3.1.1, [2485f28f2974093ce0cbddb73b3afec1555881b0](https://github.com/hopeugetherpes/enclave/tree/2485f28f2974093ce0cbddb73b3afec1555881b0) (`main`).
+**Remediation:** v3.1.2, submitted alongside this report.
+**Method:** Maintainer-requested, AI-assisted engineering review, comparing two earlier reviews with the current source, inspecting application code, dependency manifests, browser-age runtime integration, static build, CI/release controls and public HTTP responses, and executing synthetic tests. This is not a formal independent audit, penetration test, or certification. The previous report remains available [in Git history](https://github.com/hopeugetherpes/enclave/blob/2485f28f2974093ce0cbddb73b3afec1555881b0/SECURITY_AUDIT.md).
 
-The [September review and October deployment follow-up](https://github.com/hopeugetherpes/enclave/blob/c9a43317f192531aaa81ea180ebbed31705cae94/SECURITY_AUDIT.md) remain available in Git history.
+## Executive assessment
 
-## Executive summary
+No critical or high-severity application-level confidentiality or integrity bypass was identified in the reviewed paths. This is a scoped finding, not evidence that none exist. The original filenames leaked by default, legacy output names were unauthenticated, checked-in cryptographic dependencies lacked automated advisory coverage, and secretstream state was not explicitly released. The accompanying changes address these and several defense-in-depth issues without changing existing ciphertext formats or adding runtime dependencies.
 
-The reviewed repository has no open Dependabot alerts and no known vulnerabilities reported by the npm advisory audit. The original security controls remain in place, the static web and portable offline builds succeed, and the cryptographic regression tests pass. No critical or high-severity flaw was identified in the application source within this review's scope.
+The strongest practical use case remains high-entropy password encryption with the verified offline HTML on a trusted device, disconnected from the network. The hybrid age modes remain experimental; PGP encryption is discouraged for long-lived sensitive data in light of uncertainty about classical public-key cryptography. No claim of absolute security or sender authentication is made.
 
-**Deployment caveat:** the website's downloadable offline HTML is not the same artifact as the current signed GitHub release. The public download still embeds an older Next.js version. The repository and the published website must be evaluated separately. For sensitive files, prefer the verified signed [GitHub release v3.0.3](https://github.com/hopeugetherpes/enclave/releases/tag/v3.0.3) over the website download until publication is synchronized.
+## 1. Scope and threat model
 
-## 1. Dependencies and supply chain
-
-| Component | Reviewed version |
-| --- | --- |
-| Enclave | 3.0.3 |
-| Next.js | 16.5.0 |
-| React / React DOM | 19.3.1 |
-| libsodium-wrappers-sumo | 0.8.4 |
-| OpenPGP.js | 6.3.3 |
-| PostCSS | 8.5.34 |
-| Tailwind CSS | 4.3.5 |
-| pnpm | 10.34.5 |
-| Node.js (local test) | 24.22.3 |
-
-- Dependabot dashboard: **0 open, 89 closed** on 8 December 2026. Closed alerts are a historical count, not necessarily distinct vulnerabilities or proof that every alert was fixed rather than dismissed.
-- `pnpm audit --json`: zero known vulnerabilities across all severities (147 dependency entries reported by the audit).
-- `pnpm audit --prod --json`: zero known vulnerabilities across all severities (105 dependency entries reported).
-- The pinned pnpm version and frozen lockfile were used for installation with lifecycle scripts disabled. Direct dependency versions are explicit. The lockfile resolves transitive dependencies with integrity information.
-- CI, CodeQL, dependency review, automated updates, and release signing remain configured. The active main-branch ruleset requires pull requests and the three checks, blocks deletion and non-fast-forward updates, but does not require an approving reviewer. An independent reviewer is recommended for cryptographic and publishing changes.
-- GitHub Actions use full commit SHAs. The build job has read-only repository permissions; signing/publishing is separated into a job with write and OIDC permissions. On the reviewed commit, [CI](https://github.com/hopeugetherpes/enclave/actions/runs/48134315202), [CodeQL](https://github.com/hopeugetherpes/enclave/actions/runs/48134315498), and the [release workflow](https://github.com/hopeugetherpes/enclave/actions/runs/48134491277) completed successfully. A successful CodeQL run is not proof of an empty alert inventory.
-
-Advisory databases do not cover undisclosed vulnerabilities, all malicious packages, all runtime behavior, or every possible supply-chain attack. See [Dependabot limitations](https://docs.github.com/en/code-security/concepts/supply-chain-security/dependabot-alerts).
+- Reviewed: `app/`, `components/`, `lib/`, `scripts/`, tests, deployment configuration, dependency lockfile, release configuration, browser-age adapter, supplied runtime provenance and selected implementation paths. The Go age v1.4.0 reference code in `upstream/age/` is not executed by the browser; it is not the browser engine. No full independent audit of any upstream primitive, browser, OS, compiler or Go reference was conducted.
+- Attacker models: someone who observes or modifies ciphertext and external filename, supplies hostile files/keys, tries offline password guesses, or controls a hosting/deployment path. Malicious local extensions, compromised endpoints, advanced side channels and attacks against the cryptographic assumptions are residual risks.
+- No account, upload endpoint, server application, analytics, persistence or runtime API is needed. Static delivery still exposes normal HTTPS metadata to the host. A compromised distributor can change the application and its protections; a CSP delivered by that same distributor cannot establish source authenticity.
+- Verified offline builds reduce live-host exposure but do not protect against a compromised browser or operating system, password manager, clipboard, keyboard, disk, cloud-sync or physical attacker.
 
 ## 2. Cryptographic architecture
 
-| Control | Assessment |
-| --- | --- |
-| Password encryption | Libsodium XChaCha20-Poly1305 authenticated secretstream, 256-bit derived key, random 16-byte salt and library-generated stream header. |
-| Key derivation | Argon2id v1.3, moderate limits: 3 operations and 268,435,456 bytes (256 MiB) for newly encrypted files; input parameters are bounded during decryption. |
-| File format | Current format encrypts and authenticates metadata and payload; processes payload in 4 MiB chunks; validates final-stream tag, recovered length and full ciphertext consumption. |
-| Legacy compatibility | Older password files remain decryptable using the historical interactive Argon2id parameters and 64 MiB chunks. Their plaintext metadata is neither confidential nor authenticated. |
-| OpenPGP | OpenPGP.js performs recipient-key encryption; public-key validation checks primary key validity, revocation, expiry and encryption capability. Fingerprints are displayed for out-of-band verification. Algorithm strength depends on the recipient key and library negotiation. No signing or sender authentication is provided. |
-| Plaintext handling | Recovered filenames are sanitized and plaintext downloads use `application/octet-stream`. Key and plaintext buffer zeroization is best-effort, not a guarantee of memory erasure. |
-
-This is source-level validation of the use of established primitives, not an audit of Libsodium, OpenPGP.js or their underlying implementations. Enclave password mode uses XChaCha20-Poly1305, not AES-256-GCM. It makes no claim of post-quantum security for conventional OpenPGP keys.
-
-References: [Libsodium secretstream](https://doc.libsodium.org/secret-key_cryptography/secretstream), [Libsodium password hashing](https://doc.libsodium.org/password_hashing/default_phf), [OpenPGP.js](https://github.com/openpgpjs/openpgpjs).
-
-## 3. Privacy, browser isolation and deployment
-
-Source inspection found no application-level uploads, analytics, account/database backend, runtime API connections, browser-storage or cookie writes, or direct DOM HTML injection. The frontend is a static Next.js export. Hosted HTML receives a hash-based CSP; the portable edition embeds runtime resources and blocks network connections with `connect-src 'none'`. It currently needs inline JavaScript evaluation for the embedded Next.js loader.
-
-A public HTTPS GET/HEAD check on 8 December confirmed that the hosted homepage now serves a network-denying CSP, HSTS, anti-framing (`frame-ancestors 'none'` and `X-Frame-Options: DENY`), MIME-sniffing protection, no-referrer, permissions, opener and resource isolation headers. The three application inline scripts matched their authorized CSP hashes. A separate hosting-provider challenge script was present but not authorized by that strict policy. A Cloudflare bot-management cookie was also observed. These provider-level behaviors are distinct from Enclave's application code and should be disclosed; the live host can observe ordinary connection metadata. External links can still initiate navigation.
-
-### Publication consistency
-
-| Artifact | Observed state |
-| --- | --- |
-| Current source | Next.js 16.5.0; local build and export checks passed. |
-| [GitHub v3.0.3](https://github.com/hopeugetherpes/enclave/releases/tag/v3.0.3) | Built from `5aaedd05247af39838d05d45f30527380c6a1c01`; only the Safari documentation changed between that commit and the reviewed source. Release lists the HTML, checksum and Sigstore bundle. Downloaded HTML SHA-256 matched the published checksum and GitHub asset digest. |
-| Website offline download | Next.js 16.4.2 identified in the downloaded bundle. SHA-256 differs from the release. Source-to-publication equivalence is not established. |
-
-Published release HTML SHA-256:
-
-`3f85f347d178d36572f9e055641546ff80757f45e39c053489aa64803cda0f86`
-
-The Sigstore bundle was downloaded and its asset digest matched GitHub metadata. Independent certificate/transparency-log verification was not performed locally in this review; users should execute the documented verification command in the release notes before trusting the artifact. A matching checksum alone does not establish authenticity. See [Sigstore verification](https://docs.sigstore.dev/cosign/verifying/verify/).
-
-## 4. Findings and residual risk
-
-Severity here reflects Enclave's threat model, not an upstream CVSS score or proof of exploitation.
-
-| Priority | Finding | Status / recommendation |
+| Mode | Primitives and design | Assessment and limitations |
 | --- | --- | --- |
-| Medium | Website publication is behind the reviewed repository and signed release. The old Next.js version is covered by seven moderate npm advisories (primarily server/cache/image/Edge features). Their applicability to Enclave's static export was not demonstrated. | Open: rebuild and synchronize the hosted and offline artifacts; verify public response headers and downloaded hashes after publication. |
-| Medium | Original filenames are encrypted inside the current ciphertext, but the default downloaded ciphertext name still includes the sanitized original filename plus `.encrypted`. | Open: rename files before sharing if filename confidentiality matters; consider an optional opaque filename. |
-| Medium | Legacy file metadata is unauthenticated: the review reproduced a changed recovered filename with intact, authenticated plaintext using a synthetic file. | Inherent to legacy format. Treat recovered legacy names as untrusted; migrate old files to the current format. |
-| Low | Hosting-provider bot management adds a cookie and a challenge script; privacy claims must distinguish application behavior from infrastructure behavior. | Open: assess provider configuration and document observed behavior; do not weaken CSP to enable challenge scripts without a separate review. |
-| Low | The checked DMARC TXT names for `anatole.co` and `enclave.anatole.co` returned NXDOMAIN via public DNS resolution. | Separate mail/DNS issue, not a cryptography vulnerability. Inventory mail senders and alignment before adopting an appropriate policy. |
-| Informational | Browser memory exhaustion, malformed or unusually large input, weak user-chosen passwords, compromised recipient keys, and runtime copies of sensitive data remain possible. | Prefer supported desktop browsers and high-entropy passwords; use verified offline HTML on a trusted device. Consider bounded streaming for PGP and worker isolation. |
+| Password, current | Libsodium 0.8.4 wrapper; Argon2id v1.3, moderate limits (3 operations, 256 MiB); random 16-byte salt; XChaCha20-Poly1305 secretstream; 4 MiB chunks; encrypted metadata | Authentication checks including final tag, full consumption and recovered size. KDF and metadata parameters bounded before allocation. Offline guessing remains possible against weak passwords. No RSA or ECC dependency in this mode. |
+| Password, legacy | Argon2id interactive limits; secretstream, 64 MiB chunks; unencrypted JSON metadata | Confidentiality of payload does not authenticate metadata. Decrypt-only compatibility retained; now discards the legacy name and warns. Re-encrypt existing legacy data. |
+| PGP | OpenPGP.js 6.3.3; key-specific public-key algorithms; encrypted Enclave metadata and payload | Validates primary key, expiry, revocation and encryption capability; shows fingerprint for out-of-band verification. No sender signature. Classical RSA/ECC confidentiality depends on key/algorithm. Relatively high memory use. |
+| Age hybrid key | Native binary age hybrid stanzas, ML-KEM-768 + X25519; Typage 0.3.1 and pinned noble/scure code | Hybrid design is intended to retain confidentiality if one component fails, conditional on correct combiner, implementation and other assumptions. Does not rely on RSA. Accepts only native hybrid stanzas, max 32 recipients and 64 KiB header. |
+| Age password | Native age scrypt logN 18 for new ciphertext (roughly 256 MiB), authenticated ChaCha20-Poly1305 encryption | Symmetric only, no ECC/RSA/ML-KEM. Password entropy remains critical; accepted imported scrypt cost bounded above at 18. |
+| Age key + password | Two native age envelopes: password inside, hybrid outside | Both secrets needed for plaintext; hybrid-only decryption yields the inner ciphertext. Not a custom combiner or a multi-recipient OR condition. Both layers must authenticate. |
 
-Additionally, ciphertext length can reveal approximate file size; format markers and ordinary PGP packet metadata remain visible. Authenticated decryption does not prove sender identity or that recovered content is safe. JavaScript strings cannot reliably be erased, and browser extensions, operating systems, clipboard tools and the downloaded HTML itself remain in the trust boundary. No password recovery or escrow exists.
+Age is not TutaCrypt or the Go implementation compiled to WebAssembly. The browser uses its own checked-in Typage build, with a released age CLI fixture to check interoperability. PGP encrypted files contain application-specific metadata, not necessarily a directly usable standalone file when decrypted with another tool. Age filenames are external, not encrypted or authenticated. Symmetric cryptography is not automatically compromised by a break of classical RSA/ECC; future attacks on primitives, KDFs or implementation are not excluded.
 
-The seven upstream advisories for Next.js 16.4.2 are [GHSA-mfr8-8qww-v76h](https://github.com/advisories/GHSA-mfr8-8qww-v76h), [GHSA-vc7v-qv4w-wrv8](https://github.com/advisories/GHSA-vc7v-qv4w-wrv8), [GHSA-7qx7-33qx-rqx2](https://github.com/advisories/GHSA-7qx7-33qx-rqx2), [GHSA-f3mh-rxg3-f5g2](https://github.com/advisories/GHSA-f3mh-rxg3-f5g2), [GHSA-pc58-hwjq-p385](https://github.com/advisories/GHSA-pc58-hwjq-p385), [GHSA-rhh4-g77r-r9qj](https://github.com/advisories/GHSA-rhh4-g77r-r9qj), and [GHSA-vvgp-ww4w-46vf](https://github.com/advisories/GHSA-vvgp-ww4w-46vf). The reviewed repository uses 16.5.0, outside these affected ranges.
+References: [libsodium secretstream](https://doc.libsodium.org/secret-key_cryptography/secretstream), [libsodium password hashing](https://doc.libsodium.org/password_hashing/default_phf), [OpenPGP RFC 9580](https://www.rfc-editor.org/rfc/rfc9580), [age](https://github.com/FiloSottile/age), [Typage](https://github.com/FiloSottile/typage), [NIST ML-KEM FIPS 203](https://csrc.nist.gov/pubs/fips/203/final).
 
-## 5. Verification evidence
+## 3. Findings and remediation
 
-Local checks executed against the reviewed source (all repository files matched their Git blob hashes):
+Severity is contextual, not a CVSS calculation. Fixed means the accompanying source changes implement the stated mitigation; it does not mean all previously downloaded builds have been updated.
+
+| ID / severity | Finding | Status |
+| --- | --- | --- |
+| E-01 / Medium (privacy) | All modes revealed the original filename in the downloadable ciphertext filename. | Fixed: random 128-bit opaque filename by default, correct extension retained; explicit opt-in to show the original name. Age does not store it internally; keep it separately. |
+| E-02 / Medium (integrity) | Legacy plaintext metadata could change a recovered filename without invalidating payload authentication. | Fixed for downloads: discarded name; neutral filename and visible warning. The legacy format itself remains intrinsically unauthenticated for metadata. Synthetic regression confirms original and changed metadata produce the same neutral name. |
+| E-03 / Medium (supply chain) | Local browser-age bundle was excluded from pnpm audit and ordinary Dependabot coverage. | Mitigated: exact-version registry advisory query, manifest/package consistency check in CI on PR/push plus weekly schedule and before signed releases. Does not detect unpublished flaws or malicious packages; source/provenance checks remain necessary. |
+| E-04 / Low (secret lifetime) | The pinned libsodium wrapper returns a heap-allocated secretstream state pointer, not freed by its push/pull wrappers on FINAL or error. | Fixed: explicit best-effort heap wipe and free in all three current/legacy paths in finally, using the pinned wrapper's low-level module. Its API is not typed by upstream and must be retested after wrapper upgrades. JS and library-internal memory still cannot be guaranteed erased. |
+| E-05 / Low (availability) | PGP compressed data could request unrestricted decompression; PGP output metadata could also exceed the receiver's parser constraints in unusual inputs. | Mitigated: explicitly disallow unauthenticated PGP data, bound decompression to 512 MiB per compressed message, validate metadata at encryption in both Password and PGP. Full-file buffering, malicious nested packets and browser memory exhaustion remain possible. |
+| E-06 / Low (privacy / usability) | Age's recovered name is based on the external ciphertext name; password complexity indicators can overstate security; PGP secrets could remain in tab state after switching methods; raw errors were logged. | Mitigated: age filename provenance warning including dual mode; entropy guidance; clear private PGP state when switching away; remove raw error logging. Local error messages and JS memory remain. |
+| E-07 / Low (CI hardening) | CI, CodeQL and dependency-review checkouts retained Git credentials unnecessarily. | Fixed: persist-credentials disabled. Release already used this restriction. |
+| E-08 / Low (deployment) | HTTP CSP configured for generic static hosts allows inline/eval to support the standalone loader; hosted meta restricts it via hashes, but this depends on build and correct delivery. | Build verifies meta hashes; live homepage checked with strict hash-based HTTP CSP. Keep the offline loader's required eval policy isolated from interactive hosted pages; enforce per-route hash headers where supported. Not changed to avoid breaking one-click static export / offline delivery without engine testing. |
+| E-09 / Low (hosting privacy) | CDN introduces a bot-management cookie and challenge script independently of the app. | Observed; live homepage policy does not authorize the injected inline challenge. Service-level metadata and cookies remain visible; prefer the signed offline app. |
+| E-10 / Informational | Browser resource limits, absent sender auth, ciphertext size and format visibility, weak secrets, unsigned/unverified local artifacts, endpoint compromise, and experimental age engine. | Residual by design; see privacy documentation and recommendations. |
+
+## 4. Privacy and browser security
+
+Application source inspection found no runtime network API calls, analytics, browser storage APIs, raw HTML injection, clipboard integration, or eval in app/components/lib (the separate offline build runner uses eval to execute embedded chunks). React renders data as text. External links use noreferrer/noopener. Downloads sanitize path separators, control/bidi characters and reserved Windows names and force application/octet-stream. Normal browser downloads, OS caches and external filenames still exist; an authenticated file is not necessarily safe to open nor authenticated as originating from a specific person.
+
+Hosted build CSP restricts runtime connections, remote assets, framing via HTTP headers, form submissions and object execution. The same-origin script allowance is not a substitute for trusting the host. Offline HTML embeds scripts and resources and blocks runtime connections; its runner requires unsafe-eval, so verification and offline execution are essential. CSP does not block all possible navigations by malicious code. No new runtime connections or external dependencies were introduced; the new advisory query runs only during maintenance/CI.
+
+## 5. Supply chain and publication
+
+- Next.js 16.5.0, React/React DOM 19.3.1, libsodium-wrappers-sumo 0.8.4, OpenPGP.js 6.3.3, PostCSS 8.5.34; exact pinned direct versions and frozen pnpm lockfile. CI uses Node 24 and pnpm 10.34.5, installs without lifecycle scripts, runs advisory checks, typecheck, regression tests, build and verification. CodeQL and dependency-review workflows use pinned Actions. Local environment used Node 24.24.0 and pnpm 11.25.0 (lockfile unchanged); CI is the canonical pinned toolchain.
+- Age runtime: age-encryption 0.3.1; @noble/hashes 2.0.1, @scure/base 2.0.0, @noble/ciphers 2.1.1, @noble/curves 2.0.1, @noble/post-quantum 0.5.3. Source, upstream commit, integrity values and notices are retained locally. Engine SHA-256: `cdf88f0ed301a874d3619c56e2f22cf68eaabfe25393a3ae1575b527cb5bef11`. Rebuild tool exists and is independent of normal builds; byte-for-byte regeneration was not re-executed in this review.
+- Full and production npm audits returned zero known advisories. Exact-version checked-in runtime advisory query returned HTTP 200 and an empty object. These results cover published advisories known to the registry on this date, not absence of vulnerabilities. Repository-wide historical secret scanning and GitHub private alert dashboard were not completed.
+- The release workflow separates building from signing, has scoped OIDC permissions and verifies the checksum and keyless Sigstore signature before publication. Verify both signature identity and checksum locally; hashes alone do not authenticate a publisher.
+- At review time, official website `/enclave.html` returned HTTP 200 with attachment and no-transform, and SHA-256 matched the downloaded v3.1.1 GitHub release HTML exactly: `a1916c4b09f12f06438dee5c132bfd91a5c00dd0d3e8260d9c971af19a617148`. The two earlier reports' unsynchronized artifact concern did not reproduce for v3.1.1. The homepage returned an enforced hash-based script policy, no unsafe-inline/eval for scripts, no-referrer and DENY framing; seven inline application scripts were authorized and one injected CDN challenge was not. Bot-management cookie was present. No full runtime browser trace or independent Sigstore verification was performed in this review.
+- v3.1.2 is a security/privacy maintenance release. Automatic GitHub release publication and any separately hosted deployment must be verified independently after merge; the v3.1.1 observations are not evidence of v3.1.2 delivery.
+
+## 6. Verification performed
 
 | Check | Result |
 | --- | --- |
 | Frozen lockfile install, scripts disabled | Pass |
-| Full and production npm advisory audits | 0 known vulnerabilities |
+| pnpm audit, including production-only | 0 known vulnerabilities |
+| Exact-version age registry advisory scan | 0 returned advisories |
 | TypeScript check | Pass |
-| Existing cryptographic regression suite | 4/4 passed |
-| Additional synthetic checks | Empty file and multi-chunk round trips; rejection of truncated and trailing ciphertext; excessive KDF parameter rejection; legacy compatibility and metadata caveat; wrong PGP passphrase and tampered PGP ciphertext rejection — all expected results observed |
-| Production static web and portable offline build | Pass |
-| Export verification: CSP hashes, HTTP header configuration, anti-framing, offline SHA-256 | Pass |
-| Downloaded current GitHub release checksum | Pass |
-| Independent Sigstore verification / full browser-engine interoperability / runtime network capture | Not performed |
+| Cryptographic and safety regression tests | 14/14 passed |
+| Web static build and portable offline build | Pass |
+| Security policy, hash, headers, anti-framing, license and offline checksum checks | Pass |
+| Browser harness syntax checks | Pass; browser engines unavailable for a fresh runtime matrix |
+| Public site HTTPS response and v3.1.1 offline-download digest | Pass for observed response; provider cookie and blocked challenge noted |
 
-No real user files or keys were used. This review did not re-scan the complete Git history for secrets, perform a formal third-party audit, fuzz all parsers, or test all browsers. The local build was not deployed and no source, dependency, release, or production configuration changes are part of this documentation-only update.
+Tests include password round trips, wrong passwords, tampering, truncation, appended data, excessive KDF cost, multi-chunk streams, legacy name substitution, metadata bounds, opaque naming, PGP round trip/fingerprint, age CLI fixture, empty/boundary/multi-chunk round trips, wrong hybrid key, altered header/payload, truncation, unsupported modes, excessive scrypt factor and dual-layer requirements. No real user files or keys were used. Public fixture identity is a documented test key, not a secret.
 
-## Conclusion
+Local unsigned v3.1.2 build checksum: `ddc98b31194b19a60ae97d84dc2a31cfe219b02c6a0678da78298c57f9e80f6d`. This is build evidence only, not the signed release checksum.
 
-The current repository demonstrates a maintained security posture and the tested cryptographic workflows behave as expected. The most actionable outstanding issue is deployment synchronization. Continue reviewing new advisories, retest both editions after framework upgrades, preserve the signed release workflow, and seek independent cryptographic review before making high-assurance claims.
+## 7. Remaining work and recommendations
+
+1. Confirm signed v3.1.2 release and synchronize separately hosted web/offline copies; recheck byte hashes and public headers. Use the latest verified release rather than trusting an older mirror.
+2. Repeat current browser tests under Chromium, Gecko, WebKit and Ladybird, including failed decryptions and repeated secretstream operations; the earlier browser compatibility report applies to the earlier tested revisions, not this audit.
+3. Commission an independent review of Typage/noble hybrid integration, legacy compatibility, upstream library memory behavior and offline loader; add fuzzing/hostile PGP packet tests and tighter resource isolation. Do not remove the Experimental label solely on the basis of AI reviews.
+4. Consider true bounded streaming for PGP, worker isolation and explicit cancellation. Avoid treating the current chunked processing as constant-memory end-to-end.
+5. Users: use a long unique randomly generated password or verify recipient keys through a trusted channel; keep multiple secure backups of private keys, re-encrypt legacy files, do not open unknown decrypted content, and use the signed offline edition on a trusted device. Do not treat key generation or encryption success as a sender identity guarantee.
+6. Maintain private reporting as described in [SECURITY.md](SECURITY.md) and review security after dependency, toolchain, browser or hosting changes.
+
+**Conclusion:** the architecture and tested application paths support local authenticated encryption; the reviewed fixes improve metadata privacy, secret handling and monitoring. This is not an unlimited assurance claim. No automated scan, AI review, or successful test suite can establish immunity to all cryptographic or browser attacks.

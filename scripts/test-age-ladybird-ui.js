@@ -21,7 +21,7 @@
    let privateKey;
    if(mode!=='password'){await click('Generate hybrid key pair');const privateDownload=await grab('Download private key');privateKey=await privateDownload.blob.text();assert(privateKey.startsWith('AGE-SECRET-KEY-PQ-1'),'invalid key');await click('I saved the private key — use this public key')}
    if(mode!=='key')await fill('input[placeholder="Enter age file password"]',pw)
-   await click('Encrypt File');const encrypted=await grab('Download Encrypted File');assert(encrypted.name===name+(mode==='both'?'.age.age':'.age'),'extension');assert((await encrypted.blob.slice(0,22).text()).startsWith('age-encryption.org/v1'),'header')
+   await click('Encrypt File');(await wait(()=>document.querySelector('input[type=checkbox]'),'filename opt-in')).click();const encrypted=await grab('Download Encrypted File');assert(encrypted.name===name+(mode==='both'?'.age.age':'.age'),'extension');assert((await encrypted.blob.slice(0,22).text()).startsWith('age-encryption.org/v1'),'header')
    await click('Encrypt Another');await click('Decryption');await upload(encrypted.blob,encrypted.name);await choose(mode)
    if(mode!=='password')await fill('textarea[placeholder="AGE-SECRET-KEY-PQ-1…"]',privateKey)
    if(mode!=='key')await fill('input[placeholder="Enter age file password"]',pw)

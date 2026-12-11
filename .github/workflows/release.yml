@@ -81,6 +81,10 @@ jobs:
         if: steps.release.outputs.exists == 'false'
         run: pnpm audit --prod --audit-level high
 
+      - name: Audit checked-in age runtime
+        if: steps.release.outputs.exists == 'false'
+        run: node scripts/audit-upstream.mjs
+
       - name: Typecheck
         if: steps.release.outputs.exists == 'false'
         run: pnpm check

@@ -44,6 +44,14 @@ export function sanitizeDownloadName(
   return name || fallback
 }
 
+// A random name avoids disclosing the original filename in transport or storage.
+export function encryptedDownloadName(originalName: string, extension: "encrypted" | "age" | "age.age", keepName = false) {
+  const name = keepName
+    ? sanitizeDownloadName(originalName, "file", 220)
+    : "enclave-" + Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, "0")).join("")
+  return `${name}.${extension}`
+}
+
 export function downloadBlob(blob: Blob, fileName: string) {
   const url = URL.createObjectURL(blob)
   const anchor = document.createElement("a")

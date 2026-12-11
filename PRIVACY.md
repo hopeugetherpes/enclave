@@ -23,11 +23,12 @@ resources.
 - Ciphertext length reveals the approximate plaintext size.
 - Password-encrypted files contain a recognizable Enclave format marker plus non-secret KDF parameters, salt, and a
   secretstream header. The original filename and media type are encrypted in the current format.
-- Legacy Enclave files supported for decryption stored their filename, media type, and size in plaintext metadata.
+- Encrypted downloads use a cryptographically random opaque filename by default for all modes. The optional original-name checkbox discloses the name to anyone who can see the file.
+- Legacy Enclave files supported for decryption stored their filename, media type, and size in plaintext metadata. Legacy decryption now discards the unauthenticated name and displays a warning; re-encrypt old files in the current format.
 - OpenPGP ciphertext is recognizable as OpenPGP data. Recipient-key information may be discoverable from ordinary
   OpenPGP packet metadata unless the protocol and key configuration hide it.
 - Experimental age output is standard binary age ciphertext. The visible downloaded filename is not encrypted, and the
-  number and types of recipient stanzas are visible; only the payload is encrypted.
+  number and types of recipient stanzas are visible; only the payload is encrypted. Keep the original name separately if needed; the suggested recovered age filename is unauthenticated.
 
 ## Security boundaries
 

@@ -68,7 +68,7 @@ with tempfile.TemporaryDirectory(prefix='enclave-fork-') as d:
                     k=download('age-private-key.txt');private=k.read_text();assert private.startswith('AGE-SECRET-KEY-PQ-1');k.unlink()
                     click(button('I saved the private key — use this public key'))
                 if mode!='key':fill('input[placeholder="Enter age file password"]','Synthetic browser test #2026 password')
-                click(button('Encrypt File'));click(button('Download Encrypted File'))
+                click(button('Encrypt File'));click(css('input[type=checkbox]'));click(button('Download Encrypted File'))
                 cipher=download(name+('.age.age' if mode=='both' else '.age'))
                 assert cipher.read_bytes().startswith(b'age-encryption.org/v1\n')
                 click(button('Decryption'));file(cipher);click(button('Post-Quantum Encryption'))

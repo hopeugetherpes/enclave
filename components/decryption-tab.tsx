@@ -25,6 +25,7 @@ export function DecryptionTab() {
   const [progress, setProgress] = useState(0)
   const [decryptedBlob, setDecryptedBlob] = useState<Blob | null>(null)
   const [decryptedFileName, setDecryptedFileName] = useState("")
+  const [filenameTrust, setFilenameTrust] = useState<"legacy" | "external" | undefined>(undefined)
   const [showInvalidFileError, setShowInvalidFileError] = useState(false)
 
   const handleDecrypt = async () => {
@@ -50,8 +51,8 @@ export function DecryptionTab() {
       )
       setDecryptedBlob(result.blob)
       setDecryptedFileName(result.fileName)
+      setFilenameTrust(result.filenameTrust)
     } catch (error) {
-      console.error("[Enclave] Decryption error:", error)
       if (error instanceof Error && error.message === "INVALID_FILE_FORMAT") {
         setShowInvalidFileError(true)
       } else {
@@ -79,6 +80,7 @@ export function DecryptionTab() {
     setPgpPassphrase("")
     setDecryptedBlob(null)
     setDecryptedFileName("")
+    setFilenameTrust(undefined)
     setProgress(0)
     setShowInvalidFileError(false)
   }
@@ -135,7 +137,7 @@ export function DecryptionTab() {
           <div className="flex flex-wrap gap-3">
             <Button
               variant={decryptionMethod === "password" ? "default" : "outline"}
-              onClick={() => { setAgeKey(""); setPassword(""); setDecryptionMethod("password") }}
+              onClick={() => { setAgeKey(""); setPassword(""); setPgpKey(""); setPgpPassphrase(""); setDecryptionMethod("password") }}
               className="flex-1"
               disabled={isDecrypting}
             >
@@ -151,7 +153,7 @@ export function DecryptionTab() {
             </Button>
             <Button
               variant={decryptionMethod === "age" ? "default" : "outline"}
-              onClick={() => { setPassword(""); setDecryptionMethod("age") }}
+              onClick={() => { setPassword(""); setPgpKey(""); setPgpPassphrase(""); setDecryptionMethod("age") }}
               className="flex-1"
               disabled={isDecrypting}
             >
@@ -255,6 +257,8 @@ export function DecryptionTab() {
               </p>
             </div>
           </div>
+          {filenameTrust === "legacy" && <p role="note" className="text-sm text-amber-700 dark:text-amber-400 mb-3">Legacy format: the original filename was not authenticated and has been discarded. Rename the downloaded file only if you know its correct type; re-encrypt using the current format.</p>}
+          {filenameTrust === "external" && <p role="note" className="text-sm text-amber-700 dark:text-amber-400 mb-3">Age filenames are not authenticated. The suggested name comes from the encrypted file's external name; verify the correct file type before opening.</p>}
           <div className="flex gap-3">
             <Button onClick={handleDownload} size="lg" className="flex-1">
               <Download className="w-4 h-4 mr-2" />

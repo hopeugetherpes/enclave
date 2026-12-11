@@ -11,7 +11,7 @@ import { FeaturesPanel } from "@/components/features-panel"
 import { Button } from "@/components/ui/button"
 import { Lock, Download } from "lucide-react"
 import { encryptFile } from "@/lib/crypto"
-import { downloadBlob, sanitizeDownloadName } from "@/lib/download"
+import { downloadBlob, encryptedDownloadName } from "@/lib/download"
 
 export function EncryptionTab() {
   const [file, setFile] = useState<File | null>(null)
@@ -22,6 +22,7 @@ export function EncryptionTab() {
   const [ageMode, setAgeMode] = useState<AgeMode>("key")
   const [isEncrypting, setIsEncrypting] = useState(false)
   const [progress, setProgress] = useState(0)
+  const [keepOriginalName, setKeepOriginalName] = useState(false)
   const [encryptedBlob, setEncryptedBlob] = useState<Blob | null>(null)
 
   const handleEncrypt = async () => {
@@ -49,7 +50,6 @@ export function EncryptionTab() {
       )
       setEncryptedBlob(result)
     } catch (error) {
-      console.error("[Enclave] Encryption error:", error)
       alert("Encryption failed: " + (error instanceof Error ? error.message : "Unknown error"))
     } finally {
       setPassword("")
@@ -60,8 +60,7 @@ export function EncryptionTab() {
 
   const handleDownload = () => {
     if (!encryptedBlob || !file) return
-    const originalName = sanitizeDownloadName(file.name, "file", 220)
-    downloadBlob(encryptedBlob, `${originalName}.${encryptionMethod === "age" ? ageMode === "both" ? "age.age" : "age" : "encrypted"}`)
+    downloadBlob(encryptedBlob, encryptedDownloadName(file.name, encryptionMethod === "age" ? ageMode === "both" ? "age.age" : "age" : "encrypted", keepOriginalName))
   }
 
   const handleReset = () => {
@@ -69,6 +68,7 @@ export function EncryptionTab() {
     setPassword("")
     setAgeKey("")
     setPgpKey("")
+    setKeepOriginalName(false)
     setEncryptedBlob(null)
     setProgress(0)
   }
@@ -217,6 +217,11 @@ export function EncryptionTab() {
               <p className="text-sm text-muted-foreground">Your file has been encrypted successfully</p>
             </div>
           </div>
+          <label className="block text-sm mb-3">
+            <input type="checkbox" className="mr-2" checked={keepOriginalName} onChange={event => setKeepOriginalName(event.target.checked)} />
+            Include the original filename in the encrypted download (reveals it to anyone who can see the file).
+          </label>
+          {encryptionMethod === "age" && <p className="text-xs text-muted-foreground mb-3">Age does not store the original filename inside the ciphertext. Keep it separately if you need it later.</p>}
           <div className="flex gap-3">
             <Button onClick={handleDownload} size="lg" className="flex-1">
               <Download className="w-4 h-4 mr-2" />

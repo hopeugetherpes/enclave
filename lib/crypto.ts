@@ -23,6 +23,23 @@ async function initSodium() {
   return sodiumInstance
 }
 
+// The pinned libsodium JS wrapper returns a WASM heap address and does not
+// release it on FINAL (or on a failed pull). Wipe and free it on every exit.
+// Use the wrapper's exposed low-level module, not an independent WASM instance.
+type SecretstreamState = ReturnType<typeof _sodium.crypto_secretstream_xchacha20poly1305_init_pull>
+
+function disposeSecretstream(sodium: typeof _sodium, state: SecretstreamState | undefined) {
+  if (state === undefined) return
+  const raw = (sodium as unknown as { libsodium: {
+    HEAPU8: Uint8Array
+    _free: (address: number) => void
+    _crypto_secretstream_xchacha20poly1305_statebytes: () => number
+  } }).libsodium
+  const address = state as unknown as number
+  raw.HEAPU8.fill(0, address, address + raw._crypto_secretstream_xchacha20poly1305_statebytes())
+  raw._free(address)
+}
+
 function concatBytes(parts: Uint8Array[]) {
   const output = new Uint8Array(parts.reduce((total, part) => total + part.length, 0))
   let offset = 0
@@ -86,6 +103,17 @@ function parseMetadata(bytes: Uint8Array) {
   }
 }
 
+function encodeMetadata(file: File) {
+  const metadata = new TextEncoder().encode(JSON.stringify({ name: file.name, type: file.type, size: file.size }))
+  if (file.name.length === 0 || file.name.length > FILE_NAME_LIMIT || file.type.length > MIME_TYPE_LIMIT ||
+      metadata.length + 17 > METADATA_LIMIT || !Number.isSafeInteger(file.size)) {
+    throw new Error("File metadata exceeds Enclave's supported limits.")
+  }
+  return metadata
+}
+
+export type DecryptedFile = { blob: Blob; fileName: string; filenameTrust?: "legacy" | "external" }
+
 export async function encryptFile(
   file: File,
   secret: string,
@@ -104,7 +132,7 @@ export async function decryptFile(
   method: "password" | "pgp" | "age",
   onProgress?: (progress: number) => void,
   pgpPassphrase?: string,
-): Promise<{ blob: Blob; fileName: string }> {
+): Promise<DecryptedFile> {
   if (method === "age") return decryptAgeFile(file, secret, onProgress)
   return method === "password"
     ? decryptFileWithPassword(file, secret, onProgress)
@@ -116,6 +144,7 @@ async function encryptFileWithPassword(
   password: string,
   onProgress?: (progress: number) => void,
 ) {
+  const metadata = encodeMetadata(file)
   const sodium = await initSodium()
   const salt = sodium.randombytes_buf(SALT_BYTES)
   const opsLimit = sodium.crypto_pwhash_OPSLIMIT_MODERATE
@@ -129,11 +158,11 @@ async function encryptFileWithPassword(
     sodium.crypto_pwhash_ALG_ARGON2ID13,
   )
 
+  let state: SecretstreamState | undefined
   try {
-    const { state, header } = sodium.crypto_secretstream_xchacha20poly1305_init_push(key)
-    const metadata = new TextEncoder().encode(
-      JSON.stringify({ name: file.name, type: file.type, size: file.size }),
-    )
+    const initialized = sodium.crypto_secretstream_xchacha20poly1305_init_push(key)
+    state = initialized.state
+    const { header } = initialized
     const encryptedMetadata = sodium.crypto_secretstream_xchacha20poly1305_push(
       state,
       metadata,
@@ -185,7 +214,9 @@ async function encryptFileWithPassword(
     onProgress?.(100)
     return new Blob(output, { type: "application/octet-stream" })
   } finally {
+    sodium.memzero(metadata)
     sodium.memzero(key)
+    disposeSecretstream(sodium, state)
   }
 }
 
@@ -258,8 +289,9 @@ async function decryptCurrentPasswordFormat(
   )
   const output: Uint8Array<ArrayBuffer>[] = []
 
+  let state: SecretstreamState | undefined
   try {
-    const state = sodium.crypto_secretstream_xchacha20poly1305_init_pull(streamHeader, key)
+    state = sodium.crypto_secretstream_xchacha20poly1305_init_pull(streamHeader, key)
     const encryptedMetadata = await readSlice(file, fixedHeaderSize, encryptedMetadataLength)
     const metadataResult = sodium.crypto_secretstream_xchacha20poly1305_pull(state, encryptedMetadata, null)
     if (!metadataResult || metadataResult.tag !== sodium.crypto_secretstream_xchacha20poly1305_TAG_MESSAGE) {
@@ -310,6 +342,7 @@ async function decryptCurrentPasswordFormat(
   } finally {
     for (const part of output) sodium.memzero(part)
     sodium.memzero(key)
+    disposeSecretstream(sodium, state)
   }
 }
 
@@ -349,8 +382,9 @@ async function decryptLegacyPasswordFormat(
   )
   const output: Uint8Array<ArrayBuffer>[] = []
 
+  let state: SecretstreamState | undefined
   try {
-    const state = sodium.crypto_secretstream_xchacha20poly1305_init_pull(streamHeader, key)
+    state = sodium.crypto_secretstream_xchacha20poly1305_init_pull(streamHeader, key)
     let decryptedSize = 0
     let finalSeen = false
 
@@ -376,7 +410,8 @@ async function decryptLegacyPasswordFormat(
     onProgress?.(100)
     return {
       blob: new Blob(output, { type: "application/octet-stream" }),
-      fileName: metadata.name,
+      fileName: "decrypted-legacy-file",
+      filenameTrust: "legacy" as const,
     }
   } catch (error) {
     if (error instanceof Error && error.message === "INVALID_FILE_FORMAT") throw error
@@ -384,6 +419,7 @@ async function decryptLegacyPasswordFormat(
   } finally {
     for (const part of output) sodium.memzero(part)
     sodium.memzero(key)
+    disposeSecretstream(sodium, state)
   }
 }
 
@@ -404,9 +440,7 @@ async function encryptFileWithPGP(
   }
   await publicKey.getEncryptionKey()
 
-  const metadata = new TextEncoder().encode(
-    JSON.stringify({ name: file.name, type: file.type, size: file.size }),
-  )
+  const metadata = encodeMetadata(file)
   const fileData = new Uint8Array(await file.arrayBuffer())
   const combined = concatBytes([uint32(metadata.length), metadata, fileData])
 
@@ -445,7 +479,15 @@ async function decryptFileWithPGP(
   onProgress?.(20)
   const message = await openpgp.readMessage({ binaryMessage: new Uint8Array(await file.arrayBuffer()) })
   onProgress?.(40)
-  const { data } = await openpgp.decrypt({ message, decryptionKeys: privateKey, format: "binary" })
+  const { data } = await openpgp.decrypt({
+    message, decryptionKeys: privateKey, format: "binary",
+    config: {
+      allowUnauthenticatedMessages: false,
+      allowUnauthenticatedStream: false,
+      // Enclave emits uncompressed PGP packets. Bound decompression of imported packets.
+      maxDecompressedMessageSize: 512 * 1024 * 1024,
+    },
+  })
   onProgress?.(80)
   const decrypted = data as Uint8Array
   try {
@@ -454,12 +496,12 @@ async function decryptFileWithPGP(
     if (metadataLength < 10 || metadataLength > METADATA_LIMIT || 4 + metadataLength > decrypted.length) {
       throw new Error("INVALID_FILE_FORMAT")
     }
-    const metadata = parseMetadata(decrypted.slice(4, 4 + metadataLength))
-    const fileData = decrypted.slice(4 + metadataLength)
+    const metadata = parseMetadata(decrypted.subarray(4, 4 + metadataLength))
+    const fileData = decrypted.subarray(4 + metadataLength)
     if (fileData.length !== metadata.size) throw new Error("INVALID_FILE_FORMAT")
     onProgress?.(100)
     return {
-      blob: new Blob([fileData], { type: "application/octet-stream" }),
+      blob: new Blob([asBlobPart(fileData)], { type: "application/octet-stream" }),
       fileName: metadata.name,
     }
   } finally {

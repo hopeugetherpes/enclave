@@ -13,6 +13,7 @@ test("native age v1.4.0 CLI fixture decrypts with a commented identity file", as
   const result = await decryptAgeFile(asAgeFile(encrypted), identity.toString())
   assert.deepEqual(Buffer.from(await result.blob.arrayBuffer()), await fixture("plaintext.txt"))
   assert.equal(result.fileName, "payload.bin")
+  assert.equal(result.filenameTrust, "external")
 })
 
 test("hybrid key generation, empty, single and multi-chunk round trips", async () => {
@@ -65,6 +66,7 @@ test("native age password encrypts the file itself, rejects a wrong password and
   const result = await decryptAgePasswordFile(asAgeFile(encrypted), password)
   assert.deepEqual(new Uint8Array(await result.blob.arrayBuffer()), input)
   assert.equal(result.fileName, "payload.bin")
+  assert.equal(result.filenameTrust, "external")
   await assert.rejects(decryptAgePasswordFile(asAgeFile(encrypted), "wrong password"))
   const bytes = new Uint8Array(await encrypted.arrayBuffer())
   bytes[bytes.length - 1] ^= 1
