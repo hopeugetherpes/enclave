@@ -32,6 +32,13 @@ for (const path of await findHostedHtml(outputDirectory)) {
 const offlinePath = join(outputDirectory, "enclave.html")
 const offline = await readFile(offlinePath)
 const expectedChecksum = (await readFile(`${offlinePath}.sha256`, "utf8")).trim().split(/\s+/, 1)[0]
+const notices = await readFile(join(projectDirectory, "public/THIRD_PARTY_LICENSES.txt"), "utf8")
+if (await readFile(join(outputDirectory, "THIRD_PARTY_LICENSES.txt"), "utf8") !== notices) {
+  throw new Error("Hosted third-party license notices were not preserved")
+}
+if (!offline.toString("utf8").includes(`<!--\n${notices}\n-->`)) {
+  throw new Error("Offline third-party license notices were not preserved")
+}
 const actualChecksum = createHash("sha256").update(offline).digest("hex")
 if (actualChecksum !== expectedChecksum) throw new Error("The offline checksum does not match enclave.html")
 

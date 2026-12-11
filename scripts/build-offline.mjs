@@ -311,7 +311,10 @@ setTimeout(() => {
 })
 </script>`
 
-html = html.replace("</body>", `${runner}</body>`)
+// Include the complete upstream notices in the standalone file, without rendering them in the encryption UI.
+const licenseNotices = await readFile(join(outputDirectory, "THIRD_PARTY_LICENSES.txt"), "utf8")
+if (licenseNotices.includes("--")) throw new Error("License notices cannot be safely embedded in an HTML comment")
+html = html.replace("</body>", `${runner}\n<!--\n${licenseNotices}\n-->\n</body>`)
 assertPortable(html)
 
 await writeFile(offlinePath, html)
