@@ -119,6 +119,6 @@ Enclave is configured for a zero-configuration deployment from GitHub:
 2. Import `https://github.com/hopeugetherpes/enclave`.
 3. Click **Deploy** without changing the detected settings.
 
-The repository declares the Next.js framework, build command, static `out/` directory, and Node.js version. Vercel automatically detects pnpm from `pnpm-lock.yaml`. No environment variables, server, database, or external service are required.
+The repository declares the Next.js framework, build command, static `out/` directory, and Node.js version. Vercel automatically detects pnpm from `pnpm-lock.yaml`. No environment variables, server, database, or external service are required. All age runtime sources are checked in; no upstream repository, fork, or CDN is needed at runtime. The **Save offline .html** link downloads the offline artifact from the deployment’s own origin, including when you deploy to a new Vercel domain.
 
 ---
