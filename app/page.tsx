@@ -124,7 +124,7 @@ export default function HomePage() {
             </p>
             <p className="mt-1 text-xs" data-offline-download>
               <a
-                href="https://enclave.anatole.co/enclave.html"
+                href="/enclave.html"
                 download="Enclave.html"
                 className="hover:opacity-80 transition-opacity underline underline-offset-2"
                 style={{ color: "#36b3fd" }}
