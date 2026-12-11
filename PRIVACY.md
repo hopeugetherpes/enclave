@@ -16,7 +16,8 @@ Following a link to GitHub or another site creates a request to that site. Encla
 For the strongest protection against a compromised host, DNS, or live deployment, download the signed offline HTML
 from a GitHub Release, verify its Sigstore signature and SHA-256 checksum, disconnect from the network, and then open
 the verified file locally. The offline edition has a separate policy with `connect-src 'none'` and embeds all runtime
-resources.
+resources. The offline script policy permits only the bundled SHA-256-authorized scripts, not arbitrary inline scripts,
+inline event handlers, or JavaScript eval. WebAssembly compilation and inline styles remain permitted for compatibility.
 
 ## What encrypted files reveal
 
@@ -41,4 +42,5 @@ the recovered file for malware. Password mode does not identify the sender, and 
 not sign files. The experimental age mode also provides no sender authentication. Verify public-key fingerprints out of band and treat unexpected decrypted files as untrusted.
 
 There is no password recovery, escrow, or server-side copy. Losing the password or usable private key permanently loses
-access to the data.
+access to the data. Optional Unicode recovery is a local, explicit change of representation (NFC/NFD) of a known file
+password, not a way to recover a forgotten password. Exact input is the default and encryption is not normalized.

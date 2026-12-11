@@ -100,3 +100,19 @@ security review remain to be tested.
 References:
 - https://playwright.dev/docs/browsers
 - https://github.com/LadybirdBrowser/ladybird/releases
+
+## v3.1.2 standalone CSP and Unicode follow-up (2026-12-11)
+
+Chromium 158.0.8127.0: the standalone HTML opened over file://, encrypted
+and decrypted a synthetic Password-mode file, recovered the exact plaintext
+with the explicit NFC option when the entered password used NFD, and
+blocked a synthetic unauthorized inline script. No unexpected CSP
+violations or HTTP(S) requests occurred in the normal workflow. All three
+age modes also passed the existing browser round-trip test byte-for-byte.
+
+Maintenance-only regression command (Playwright installed separately):
+
+    PLAYWRIGHT_MODULE=/path/to/playwright/index.mjs BROWSER_EXECUTABLE=/path/to/chromium node scripts/test-offline-security.mjs
+
+Run after `pnpm build`. Earlier engine results remain historical: Gecko,
+WebKit and Ladybird were not retested for this exact revision.

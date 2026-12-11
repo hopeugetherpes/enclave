@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto"
+import { Script } from "node:vm"
 import { readFile, writeFile } from "node:fs/promises"
 import { dirname, extname, join, normalize, resolve, sep } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -25,14 +26,15 @@ const mimeTypes = {
   ".woff2": "font/woff2",
 }
 
-const contentSecurityPolicy = [
+const offlinePolicy = [
   "default-src 'none'",
   "connect-src 'none'",
   "img-src data: blob:",
   "media-src data: blob:",
   "font-src data:",
   "style-src 'unsafe-inline' data:",
-  "script-src 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval'",
+  "script-src 'wasm-unsafe-eval' __SCRIPT_HASHES__",
+  "script-src-attr 'none'",
   "worker-src blob:",
   "object-src 'none'",
   "base-uri 'none'",
@@ -134,7 +136,7 @@ function patchAssetPrefix(chunk, sourceUrl) {
 
 function patchOfflineChunkLoader(chunk, sourceUrl) {
   const original = "if(r.loadingStarted)return r.promise;"
-  const replacement = "if(r.loadingStarted||r.resolved)return r.promise;"
+  const replacement = "if(r.loadingStarted||r.resolved)return r.promise;if(globalThis.ENCLAVE_OFFLINE_CHUNKS.has(t))return r.promise;"
   const occurrences = chunk.split(original).length - 1
 
   if (occurrences !== 1) {
@@ -142,6 +144,19 @@ function patchOfflineChunkLoader(chunk, sourceUrl) {
   }
 
   return chunk.replace(original, replacement)
+}
+
+// React's hydration hoists the original RSC script references back into
+// the document. For already embedded chunks, retain an inert resource
+// instance rather than create a second script with a file/network URL.
+function patchEmbeddedScriptHoisting(chunk) {
+  const original = 'kp(e,"link",d),a.head.appendChild(e),b.instance=e;case"void"'
+  const replacement = 'globalThis.ENCLAVE_OFFLINE_CHUNKS.has(c.src)?e.setAttribute("data-enclave-embedded",c.src):(kp(e,"link",d),a.head.appendChild(e)),b.instance=e;case"void"'
+  if (chunk.includes(original)) {
+    if (chunk.split(original).length !== 2) throw new Error("Ambiguous React script hoisting")
+    return [chunk.replace(original, replacement), true]
+  }
+  return [chunk, false]
 }
 
 function replaceEverywhere(html, from, to) {
@@ -178,10 +193,12 @@ function assertPortable(html) {
 }
 
 let html = await readFile(sourcePath, "utf8")
+// Standalone rebuilds may start from the already-hardened hosted HTML.
+html = html.replace(/<meta\b[^>]*http-equiv="Content-Security-Policy"[^>]*>/gi, "")
 
 html = html.replace(
   "<head>",
-  `<head><meta http-equiv="Content-Security-Policy" content="${escapeAttribute(contentSecurityPolicy)}"/><meta name="enclave-edition" content="offline"/>`,
+  `<head><meta http-equiv="Content-Security-Policy" content="${escapeAttribute(offlinePolicy)}"/><meta name="enclave-edition" content="offline"/>`,
 )
 html = html.replace("<html ", '<html data-enclave-offline="true" ')
 html = html.replace(
@@ -227,6 +244,7 @@ for (const [sourceUrl, dataUrl] of embeddedMediaUrls) {
 }
 
 const externalScripts = []
+let patchedHoisting = 0
 for (const match of html.matchAll(/<script\b[^>]*\bsrc\s*=\s*(["'])(.*?)\1[^>]*><\/script>/gi)) {
   const tag = match[0]
   const sourceUrl = match[2]
@@ -238,6 +256,9 @@ for (const match of html.matchAll(/<script\b[^>]*\bsrc\s*=\s*(["'])(.*?)\1[^>]*>
   const isRuntime = /\/turbopack-[^/]+\.js(?:[?#].*)?$/.test(sourceUrl)
   contents = patchAssetPrefix(contents, sourceUrl)
   if (isRuntime) contents = patchOfflineChunkLoader(contents, sourceUrl)
+  const [patched, didPatch] = patchEmbeddedScriptHoisting(contents)
+  contents = patched
+  if (didPatch) patchedHoisting++
   contents = contents.replace(/^\s*\/\/[#@]\s*sourceMappingURL=.*$/gm, "")
 
   externalScripts.push({
@@ -250,6 +271,8 @@ for (const match of html.matchAll(/<script\b[^>]*\bsrc\s*=\s*(["'])(.*?)\1[^>]*>
     isRuntime,
   })
 }
+
+if (patchedHoisting !== 1) throw new Error("Could not locate React script hoisting for the offline build")
 
 const runtimeIndex = externalScripts.findIndex((script) => script.isRuntime)
 if (runtimeIndex === -1) {
@@ -266,55 +289,41 @@ if (queuedChunkPaths.length === 0) {
   throw new Error("No boot-time Next.js chunks were found for the offline edition")
 }
 
+// Schedule the literal chunks together, after parsing completes. The previous
+// runner relied on indirect eval; here each chunk is a statically compiled
+// function inside one hash-authorized script. During the timer callback
+// document.currentScript is null, as required by Turbopack's offline URL queue.
 for (const script of [...externalScripts].reverse()) {
-  const attributes = [
-    'type="application/x-enclave-chunk"',
-    `data-source="${escapeAttribute(script.sourceUrl)}"`,
-    script.isTurbopackChunk ? 'data-turbopack="true"' : "",
-    script.isRuntime ? 'data-runtime="true"' : "",
-    script.noModule ? 'data-no-module="true"' : "",
-  ].filter(Boolean).join(" ")
-
-  const holder = `<script ${attributes}>${escapeInlineScript(script.contents)}</script>`
-  html = `${html.slice(0, script.index)}${holder}${html.slice(script.index + script.tag.length)}`
+  html = `${html.slice(0, script.index)}${html.slice(script.index + script.tag.length)}`
 }
 
-const runner = `
-<script data-enclave-runner>
-// Defer until document.currentScript is null. Otherwise Turbopack sees this
-// inline runner instead of the queued original chunk URL and fails to hydrate.
-setTimeout(() => {
-  const chunks = [...document.querySelectorAll('script[type="application/x-enclave-chunk"]')]
-  const runtimeIndex = chunks.findIndex((chunk) => chunk.dataset.runtime === "true")
-  const queuedPaths = chunks
-    .slice(0, runtimeIndex + 1)
-    .filter((chunk) => chunk.dataset.turbopack === "true")
-    .map((chunk) => chunk.dataset.source)
-    .reverse()
-
-  globalThis.TURBOPACK_NEXT_CHUNK_URLS = queuedPaths
-
-  for (const [index, chunk] of chunks.entries()) {
-    if (chunk.dataset.noModule === "true" && "noModule" in HTMLScriptElement.prototype) {
-      chunk.remove()
-      continue
-    }
-
-    const source = chunk.dataset.source
-    if (index > runtimeIndex && chunk.dataset.turbopack === "true") {
-      globalThis.TURBOPACK_NEXT_CHUNK_URLS.push(source)
-    }
-
-    ;(0, eval)(chunk.textContent + "\\n//# sourceURL=" + source)
-    chunk.remove()
+const bootSteps = [
+  `globalThis.ENCLAVE_OFFLINE_CHUNKS=new Set(${JSON.stringify(externalScripts.filter(script => script.isTurbopackChunk).map(script => script.sourceUrl))});`,
+  `globalThis.TURBOPACK_NEXT_CHUNK_URLS=${JSON.stringify(queuedChunkPaths)};`,
+]
+for (const [index, script] of externalScripts.entries()) {
+  if (index > runtimeIndex && script.isTurbopackChunk) {
+    bootSteps.push(`globalThis.TURBOPACK_NEXT_CHUNK_URLS.push(${JSON.stringify(script.sourceUrl)});`)
   }
-})
-</script>`
+  const execute = `;(function(){\n${script.contents}\n}).call(globalThis);`
+  bootSteps.push(script.noModule ? `if(!("noModule" in HTMLScriptElement.prototype)){${execute}}` : execute)
+}
+const runner = `<script data-enclave-boot>setTimeout(function(){\n${escapeInlineScript(bootSteps.join("\n")).replace(/\r\n?/g, "\n")}\n});</script>`
 
 // Include the complete upstream notices in the standalone file, without rendering them in the encryption UI.
 const licenseNotices = await readFile(join(outputDirectory, "THIRD_PARTY_LICENSES.txt"), "utf8")
 if (licenseNotices.includes("--")) throw new Error("License notices cannot be safely embedded in an HTML comment")
-html = html.replace("</body>", `${runner}\n<!--\n${licenseNotices}\n-->\n</body>`)
+html = html.replace("</body>", () => `${runner}\n<!--\n${licenseNotices}\n-->\n</body>`)
+// Hash the exact inline script bodies the browser parses, after HTML rewriting.
+const scriptHashes = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)]
+  .map(match => {
+    const source = match[1].replace(/\r\n?/g, "\n")
+    // Catch malformed generated scripts before publishing the portable artifact.
+    new Script(source)
+    return `'sha256-${createHash("sha256").update(source).digest("base64")}'`
+  })
+if (!scriptHashes.length) throw new Error("No scripts found for offline CSP")
+html = html.replace("__SCRIPT_HASHES__", [...new Set(scriptHashes)].join(" "))
 assertPortable(html)
 
 await writeFile(offlinePath, html)

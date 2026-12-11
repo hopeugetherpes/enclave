@@ -31,6 +31,26 @@ for (const path of await findHostedHtml(outputDirectory)) {
 
 const offlinePath = join(outputDirectory, "enclave.html")
 const offline = await readFile(offlinePath)
+const offlineHtml = offline.toString("utf8")
+const offlinePolicy = offlineHtml.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/i)?.[1]
+const offlineScriptPolicy = offlinePolicy?.split(";").find(part => part.trim().startsWith("script-src "))
+const offlineScriptSources = offlineScriptPolicy?.trim().split(/\s+/).slice(1) ?? []
+if (!offlineScriptPolicy || !offlinePolicy.includes("connect-src 'none'") ||
+    !offlinePolicy.includes("script-src-attr 'none'") || !offlineScriptPolicy.includes("'wasm-unsafe-eval'") ||
+    offlineScriptSources.some(source => source !== "'wasm-unsafe-eval'" && !/^'sha256-[A-Za-z0-9+/]{43}='$/.test(source)) ||
+    /(?:^|;)\s*script-src-elem\s/.test(offlinePolicy) ||
+    [...offlineHtml.matchAll(/http-equiv="Content-Security-Policy"/gi)].length !== 1) {
+  throw new Error("Offline CSP must prohibit arbitrary inline scripts and JavaScript eval")
+}
+const offlineScripts = [...offlineHtml.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
+if (!offlineScripts.length || offlineScripts.some(match => /\bsrc\s*=|application\/x-enclave-chunk/i.test(match[1]))) {
+  throw new Error("Offline edition must use embedded literal scripts")
+}
+for (const match of offlineScripts) {
+  const hash = `'sha256-${createHash("sha256").update(match[2].replace(/\r\n?/g, "\n")).digest("base64")}'`
+  if (!offlineScriptPolicy.includes(hash)) throw new Error("Offline script missing CSP hash")
+}
+
 const expectedChecksum = (await readFile(`${offlinePath}.sha256`, "utf8")).trim().split(/\s+/, 1)[0]
 const notices = await readFile(join(projectDirectory, "public/THIRD_PARTY_LICENSES.txt"), "utf8")
 if (await readFile(join(outputDirectory, "THIRD_PARTY_LICENSES.txt"), "utf8") !== notices) {

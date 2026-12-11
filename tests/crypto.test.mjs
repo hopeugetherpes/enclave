@@ -64,3 +64,18 @@ test("download names remove path separators, controls, bidi overrides, and reser
   assert.equal(sanitizeDownloadName("\u0000\u202E"), "download")
   assert.ok(new TextEncoder().encode(sanitizeDownloadName("😀".repeat(200))).length <= 240)
 })
+
+test("Unicode recovery preserves exact password bytes unless explicitly selected", async () => {
+  const { normalizeDecryptionPassword } = await import("../lib/password-normalization.ts")
+  const composed = "Synthetic café password #42".normalize("NFC")
+  const decomposed = composed.normalize("NFD")
+  assert.notEqual(composed, decomposed)
+  assert.equal(normalizeDecryptionPassword(decomposed, "exact"), decomposed)
+  assert.equal(normalizeDecryptionPassword(decomposed, "NFC"), composed)
+  assert.equal(normalizeDecryptionPassword(composed, "NFD"), decomposed)
+  const file = new File(["Unicode recovery fixture"], "unicode.txt")
+  const encrypted = new File([await encryptFile(file, composed, "password")], "unicode.encrypted")
+  await assert.rejects(decryptFile(encrypted, decomposed, "password"))
+  const recovered = await decryptFile(encrypted, normalizeDecryptionPassword(decomposed, "NFC"), "password")
+  assert.equal(await recovered.blob.text(), "Unicode recovery fixture")
+})

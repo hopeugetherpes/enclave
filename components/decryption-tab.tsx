@@ -12,11 +12,13 @@ import { Button } from "@/components/ui/button"
 import { Key, Download, AlertCircle } from "lucide-react"
 import { decryptFile } from "@/lib/crypto"
 import { downloadBlob } from "@/lib/download"
+import { normalizeDecryptionPassword, type PasswordNormalization } from "@/lib/password-normalization"
 
 export function DecryptionTab() {
   const [file, setFile] = useState<File | null>(null)
   const [decryptionMethod, setDecryptionMethod] = useState<"password" | "pgp" | "age">("password")
   const [password, setPassword] = useState("")
+  const [normalization, setNormalization] = useState<PasswordNormalization>("exact")
   const [pgpKey, setPgpKey] = useState("")
   const [ageKey, setAgeKey] = useState("")
   const [ageMode, setAgeMode] = useState<AgeMode>("key")
@@ -37,13 +39,14 @@ export function DecryptionTab() {
     setShowInvalidFileError(false)
 
     try {
+      const filePassword = normalizeDecryptionPassword(password, normalization)
       const result = decryptionMethod === "age" && ageMode === "password"
-        ? await decryptAgePasswordFile(file, password, setProgress)
+        ? await decryptAgePasswordFile(file, filePassword, setProgress)
         : decryptionMethod === "age" && ageMode === "both"
-          ? await decryptAgeDualFile(file, ageKey, password, setProgress)
+          ? await decryptAgeDualFile(file, ageKey, filePassword, setProgress)
           : await decryptFile(
         file,
-        decryptionMethod === "password" ? password : decryptionMethod === "pgp" ? pgpKey : ageKey,
+        decryptionMethod === "password" ? filePassword : decryptionMethod === "pgp" ? pgpKey : ageKey,
         decryptionMethod,
         (p) => setProgress(p),
         decryptionMethod === "pgp" ? pgpPassphrase : undefined,
@@ -58,7 +61,7 @@ export function DecryptionTab() {
         alert("Decryption failed: " + (error instanceof Error ? error.message : "Unknown error"))
       }
     } finally {
-      setPassword("")
+      setPassword(""); setNormalization("exact")
       setAgeKey("")
       setPgpKey("")
       setPgpPassphrase("")
@@ -73,7 +76,7 @@ export function DecryptionTab() {
 
   const handleReset = () => {
     setFile(null)
-    setPassword("")
+    setPassword(""); setNormalization("exact")
     setAgeKey("")
     setPgpKey("")
     setPgpPassphrase("")
@@ -135,7 +138,7 @@ export function DecryptionTab() {
           <div className="flex flex-wrap gap-3">
             <Button
               variant={decryptionMethod === "password" ? "default" : "outline"}
-              onClick={() => { setAgeKey(""); setPassword(""); setDecryptionMethod("password") }}
+              onClick={() => { setAgeKey(""); setPassword(""); setNormalization("exact"); setDecryptionMethod("password") }}
               className="flex-1"
               disabled={isDecrypting}
             >
@@ -143,7 +146,7 @@ export function DecryptionTab() {
             </Button>
             <Button
               variant={decryptionMethod === "pgp" ? "default" : "outline"}
-              onClick={() => { setAgeKey(""); setPassword(""); setDecryptionMethod("pgp") }}
+              onClick={() => { setAgeKey(""); setPassword(""); setNormalization("exact"); setDecryptionMethod("pgp") }}
               className="flex-1"
               disabled={isDecrypting}
             >
@@ -151,14 +154,14 @@ export function DecryptionTab() {
             </Button>
             <Button
               variant={decryptionMethod === "age" ? "default" : "outline"}
-              onClick={() => { setPassword(""); setDecryptionMethod("age") }}
+              onClick={() => { setPassword(""); setNormalization("exact"); setDecryptionMethod("age") }}
               className="flex-1"
               disabled={isDecrypting}
             >
               Post-Quantum Encryption
             </Button>
           </div>
-          {decryptionMethod === "age" && <AgeModeOptions value={ageMode} disabled={isDecrypting} onChange={mode => { setAgeKey(""); setPassword(""); setAgeMode(mode) }} />}
+          {decryptionMethod === "age" && <AgeModeOptions value={ageMode} disabled={isDecrypting} onChange={mode => { setAgeKey(""); setPassword(""); setNormalization("exact"); setAgeMode(mode) }} />}
         </div>
       )}
 
@@ -179,7 +182,7 @@ export function DecryptionTab() {
           {decryptionMethod === "password" ? (
             <PasswordInput
               value={password}
-              onChange={setPassword}
+              onChange={value => { setPassword(value); setNormalization("exact") }}
               disabled={isDecrypting}
               placeholder="Enter your password"
               showGuidance={false}
@@ -187,7 +190,7 @@ export function DecryptionTab() {
           ) : decryptionMethod === "age" ? (
             <div className="space-y-4">
               {ageMode !== "password" && <AgeKeyInput key={ageMode} value={ageKey} onChange={setAgeKey} disabled={isDecrypting} kind="private" />}
-              {ageMode !== "key" && <PasswordInput value={password} onChange={setPassword} disabled={isDecrypting}
+              {ageMode !== "key" && <PasswordInput value={password} onChange={value => { setPassword(value); setNormalization("exact") }} disabled={isDecrypting}
                 placeholder="Enter age file password" showGuidance={false} />}
             </div>
           ) : (
@@ -214,6 +217,22 @@ export function DecryptionTab() {
             </div>
           )}
         </div>
+      )}
+
+      {file && !decryptedBlob && (decryptionMethod === "password" || (decryptionMethod === "age" && ageMode !== "key")) && /[^\x00-\x7F]/.test(password) && (
+        <details className="text-sm border rounded-lg p-3">
+          <summary className="cursor-pointer">Unicode password recovery (optional)</summary>
+          <p className="mt-2 text-xs text-muted-foreground">Try exact input first. If the original password used a different Unicode representation, you can explicitly select NFC or NFD for this decryption attempt only. The file format and encryption behavior remain unchanged.</p>
+          <label className="block mt-2">
+            Password encoding
+            <select className="block w-full mt-1 rounded border bg-background p-2" disabled={isDecrypting}
+              value={normalization} onChange={event => setNormalization(event.target.value as PasswordNormalization)}>
+              <option value="exact">Exact input (default)</option>
+              <option value="NFC">NFC (composed)</option>
+              <option value="NFD">NFD (decomposed)</option>
+            </select>
+          </label>
+        </details>
       )}
 
       {/* Step 4: Decrypt */}

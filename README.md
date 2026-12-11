@@ -56,7 +56,7 @@ Password-encrypted files use a recognizable Enclave magic number so the app can 
 
 Safari, browsers on iPhone, and memory-constrained mobile browsers may fail on large files because of browser and WebAssembly memory limits. There is no reliable universal 1 GB threshold. Enclave does not use a service worker.
 
-- **Password Recovery**: If you forget your password, your files cannot be recovered. There is no "forgot password" option by design.
+- **Password Recovery**: If you forget your password, your files cannot be recovered. There is no "forgot password" option by design. During decryption, optional Unicode password recovery lets you explicitly select NFC or NFD for non-ASCII file passwords (Password and age password modes). Exact input remains the default; encryption, PGP passphrases, and existing file formats are unchanged.
 - **Browser Compatibility**: Use a currently supported desktop browser. **[Safari and WebKit have additional limitations](https://github.com/hopeugetherpes/enclave/blob/main/public/safari_libsodium_crypto.md).**
 - **Memory Usage**: Password mode processes file content in chunks. OpenPGP mode currently loads the complete file and may require several times its size in free memory.
 - **File Safety**: Authenticated decryption does not scan recovered content for malware and does not prove who sent it.
@@ -101,7 +101,7 @@ The build also generates `out/_headers` from `vercel.json` for compatible Cloudf
 
 GitHub and ChatGPT Sites have separate source and publication histories. Updating this repository alone does not publish a new version to an existing ChatGPT Site. Publish the matching rebuilt export there as well.
 
-The offline edition embeds its required CSS, JavaScript, Libsodium, and OpenPGP code. Its content-security policy blocks network connections, so it can be opened directly from disk without an internet connection. The hosted HTML receives a separate hash-based policy, while Vercel adds defense-in-depth security headers. The **Save offline .html** link in the website footer downloads the portable edition.
+The offline edition embeds its required CSS, JavaScript, Libsodium, OpenPGP, and age code. Its content-security policy blocks runtime network connections, authorizes executable inline scripts by their SHA-256 hashes, and prohibits JavaScript eval and inline event handlers. WebAssembly compilation remains permitted for Libsodium. It can be opened directly from disk without an internet connection. The hosted HTML receives a separate hash-based policy, while Vercel adds defense-in-depth security headers. The **Save offline .html** link in the website footer downloads the portable edition.
 
 To regenerate only the portable file after `pnpm build:web`, run:
 

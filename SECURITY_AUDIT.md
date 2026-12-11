@@ -111,3 +111,34 @@ The complementary review also highlighted the permissive offline script policy (
 6. Maintain private reporting as described in [SECURITY.md](SECURITY.md) and review security after dependency, toolchain, browser or hosting changes.
 
 **Conclusion:** the architecture and tested application paths support local authenticated encryption; the review identifies known limitations and defense-in-depth recommendations, without implementing patches. This is not an unlimited assurance claim. No automated scan, AI review, or successful test suite can establish immunity to all cryptographic or browser attacks.
+
+## Follow-up hardening — v3.1.2 (2026-12-11)
+
+The findings above retain their original v3.1.1 audit baseline. This targeted
+follow-up addresses two defense-in-depth recommendations, without changing
+cryptographic algorithms, ciphertext formats, KDF parameters or dependencies.
+
+- **E-08 (offline script policy):** the standalone build now uses literal
+  embedded chunks authorized by SHA-256 CSP hashes rather than an eval-based
+  loader. Arbitrary inline scripts and event handlers are prohibited;
+  WebAssembly compilation remains permitted for Libsodium, and inline styles
+  are retained. The generic Vercel HTTP policy no longer permits JavaScript
+  eval; the offline document's stricter meta policy also restricts inline
+  scripts. The build rejects missing hashes or unexpected script sources.
+- **E-11 (Unicode interoperability):** decryption offers explicit, optional NFC
+  and NFD representation choices for non-ASCII file passwords in Password
+  and age passphrase modes. Exact input is the default, encryption is
+  unchanged, and no automatic retries or PGP passphrase changes occur.
+  This is not a forgotten-password recovery mechanism.
+
+Local verification: 11/11 cryptographic tests, typecheck, static and standalone
+builds, and security-policy verification passed. Chromium 158.0.8127.0 opened
+the standalone HTML from disk, recovered a file using the explicit NFC
+choice with NFD input, produced identical plaintext bytes, made no HTTP(S)
+requests, and blocked an injected unrecognized inline script; no unexpected
+CSP violations occurred. The three age modes also passed the standalone
+browser round trips. No fresh Gecko, WebKit or Ladybird runtime tests were
+available for this revision. Earlier results are recorded separately in
+[browser compatibility](docs/BROWSER_COMPATIBILITY.md).
+
+The other historical recommendations remain unchanged.
