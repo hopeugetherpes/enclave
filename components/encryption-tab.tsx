@@ -129,7 +129,7 @@ export function EncryptionTab() {
               className="flex-1"
               disabled={isEncrypting}
             >
-              Age / Post-Quantum
+              Post-Quantum Encryption
             </Button>
           </div>
           {encryptionMethod === "age" && <AgeModeOptions value={ageMode} disabled={isEncrypting} onChange={mode => { setAgeKey(""); setPassword(""); setAgeMode(mode) }} />}

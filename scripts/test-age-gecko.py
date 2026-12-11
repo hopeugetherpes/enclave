@@ -61,7 +61,7 @@ with tempfile.TemporaryDirectory(prefix='enclave-fork-') as d:
             private=None
             for mode in ('key','password','both'):
                 go();name=mode+'.bin';src=inputs/name;src.write_bytes(payload);file(src)
-                click(button('Age / Post-Quantum'))
+                click(button('Post-Quantum Encryption'))
                 if mode!='key':click(css('input[value="'+mode+'"]'))
                 if mode!='password':
                     click(button('Generate hybrid key pair'));click(button('Download private key'))
@@ -71,7 +71,7 @@ with tempfile.TemporaryDirectory(prefix='enclave-fork-') as d:
                 click(button('Encrypt File'));click(button('Download Encrypted File'))
                 cipher=download(name+('.age.age' if mode=='both' else '.age'))
                 assert cipher.read_bytes().startswith(b'age-encryption.org/v1\n')
-                click(button('Decryption'));file(cipher);click(button('Age / Post-Quantum'))
+                click(button('Decryption'));file(cipher);click(button('Post-Quantum Encryption'))
                 if mode!='key':click(css('input[value="'+mode+'"]'))
                 if mode!='password':fill('textarea[placeholder="AGE-SECRET-KEY-PQ-1…"]',private)
                 if mode!='key':fill('input[placeholder="Enter age file password"]','Synthetic browser test #2026 password')
