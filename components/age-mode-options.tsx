@@ -1,7 +1,6 @@
 "use client"
 
 import { useId } from "react"
-import { ageLicenseNotices } from "@/upstream/browser-age/notices.mjs"
 import type { AgeMode } from "@/lib/age"
 
 const options: { value: AgeMode; title: string; description: string }[] = [
@@ -29,10 +28,6 @@ export function AgeModeOptions({ value, onChange, disabled }: { value: AgeMode; 
         </label>
       ))}
       {value !== "key" && <p className="text-xs text-muted-foreground">Age password derivation uses about 256 MiB of memory. A strong, unique password is essential.</p>}
-      <details className="text-xs text-muted-foreground">
-        <summary>Third-party licenses (age / Typage / noble / scure)</summary>
-        <pre className="mt-2 whitespace-pre-wrap max-h-60 overflow-y-auto">{ageLicenseNotices}</pre>
-      </details>
     </fieldset>
   )
 }
