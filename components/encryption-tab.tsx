@@ -139,6 +139,11 @@ export function EncryptionTab() {
       {/* Step 3: Enter Credentials */}
       {file && !encryptedBlob && (
         <div>
+          {encryptionMethod === "pgp" && (
+            <p className="mb-4 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-foreground" role="note">
+              In light of <a href="https://www.anthropic.com/news/joint-statement-cryptography" target="_blank" rel="noopener noreferrer" className="font-medium underline underline-offset-2">recent developments</a>, we recommend you against using PGP to encrypt your files
+            </p>
+          )}
           <div className="flex items-center gap-3 mb-4">
             <div
               className="w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm"
