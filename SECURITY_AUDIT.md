@@ -2,7 +2,7 @@
 
 **Baseline:** Enclave v3.1.1, [2485f28f2974093ce0cbddb73b3afec1555881b0](https://github.com/hopeugetherpes/enclave/tree/2485f28f2974093ce0cbddb73b3afec1555881b0) (`main`).
 **Disposition:** Documentation-only review. The maintainer elected to retain v3.1.1 unchanged; no application, dependency, configuration, or release changes are included.
-**Method:** Maintainer-requested, AI-assisted engineering review, comparing two earlier reviews with the current source, inspecting application code, dependency manifests, browser-age runtime integration, static build, CI/release controls and public HTTP responses, and executing synthetic tests. This is not a formal independent audit, penetration test, or certification. The previous report remains available [in Git history](https://github.com/hopeugetherpes/enclave/blob/2485f28f2974093ce0cbddb73b3afec1555881b0/SECURITY_AUDIT.md).
+**Method:** Maintainer-requested, AI-assisted engineering review, comparing two earlier reviews with the current source, inspecting application code, dependency manifests, browser-age runtime integration, static build, CI/release controls and public HTTP responses, and executing synthetic tests. The previous report remains available [in Git history](https://github.com/hopeugetherpes/enclave/blob/2485f28f2974093ce0cbddb73b3afec1555881b0/SECURITY_AUDIT.md).
 
 ## Executive assessment
 
