@@ -6,6 +6,27 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      store_identity:
+        description: 'Partner Center Package/Identity/Name (leave blank for normal desktop build)'
+        type: string
+        required: false
+      store_publisher:
+        description: 'Partner Center Package/Identity/Publisher'
+        type: string
+        required: false
+      store_publisher_display_name:
+        description: 'Partner Center PublisherDisplayName'
+        type: string
+        required: false
+      store_display_name:
+        description: 'Reserved Microsoft Store product name'
+        type: string
+        required: false
+      store_version:
+        description: 'Store package version Major.Minor.Build; revision 0 is appended'
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -63,6 +84,7 @@ jobs:
 
   package:
     name: Package (${{ matrix.platform }})
+    if: github.event_name != 'workflow_dispatch' || inputs.store_identity == ''
     needs: renderer
     runs-on: ${{ matrix.os }}
     timeout-minutes: 35
@@ -113,6 +135,16 @@ jobs:
         run: npm run smoke
       - name: Package for target OS
         run: npm run package -- ${{ matrix.flags }}
+      - name: Verify native architecture of packaged macOS application and helpers
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          shopt -s nullglob
+          files=(dist/*.dmg)
+          [[ ${#files[@]} -eq 1 ]]
+          arch=x86_64
+          [[ "${{ matrix.platform }}" == mac-arm64 ]] && arch=arm64
+          bash verify-mac-dmg.sh "${files[0]}" "$arch"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: desktop-installer-${{ matrix.platform }}
@@ -124,10 +156,55 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  store-package:
+    name: Package Microsoft Store AppX
+    needs: renderer
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.store_identity != '')
+    runs-on: windows-2025
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: desktop
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      STORE_IDENTITY: ${{ github.event_name == 'pull_request' && 'Enclave.TestPackage' || inputs.store_identity }}
+      STORE_PUBLISHER: ${{ github.event_name == 'pull_request' && 'CN=EnclaveTest' || inputs.store_publisher }}
+      STORE_PUBLISHER_DISPLAY_NAME: ${{ github.event_name == 'pull_request' && 'Enclave test publisher' || inputs.store_publisher_display_name }}
+      STORE_DISPLAY_NAME: ${{ github.event_name == 'pull_request' && 'Enclave test package' || inputs.store_display_name }}
+      STORE_VERSION: ${{ github.event_name == 'pull_request' && '1.0.0' || inputs.store_version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.x
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: desktop-renderer
+          path: desktop/renderer
+      - run: npm ci --ignore-scripts
+      - run: npm audit --audit-level high
+      - run: npm test
+      - run: node node_modules/electron/install.js
+      - run: npm run smoke
+      - run: node package-store.cjs
+      - name: Verify the generated package manifest, assets and unsigned status
+        shell: pwsh
+        run: ./verify-store-package.ps1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ github.event_name == 'pull_request' && 'store-test-package-do-not-submit' || 'store-submission-unsigned-appx' }}
+          path: desktop/dist-store/*.appx
+          if-no-files-found: error
+          retention-days: 7
+
   publish:
     name: Sign checksums and publish Desktop release
     needs: [renderer, package]
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.store_identity == ''))
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

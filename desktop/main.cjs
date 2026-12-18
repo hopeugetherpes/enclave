@@ -6,6 +6,9 @@ const path = require('node:path');
 const { APP_URL, MIME_TYPES, isAllowedExternal, resourceKey, isLocalBlob, htmlPolicy } = require('./security.cjs');
 const { newerDesktopRelease, fetchDesktopReleases } = require('./update.cjs');
 const rendererRoot = path.join(__dirname, 'renderer');
+// The Store owns updates for its distribution. The build marker also covers MSIX environments
+// where process.windowsStore is unavailable. Neither value can be set by the renderer.
+const storeManaged = process.windowsStore === true || require('./package.json').enclaveDistribution === 'microsoft-store';
 
 // No dev server, remote renderer resources, automatic installer, crash reporter or persistent browser profile.
 app.commandLine.appendSwitch('disable-background-networking');
@@ -106,7 +109,7 @@ async function saveUpdatePreference(enabled) {
   await rename(file + '.tmp', file);
 }
 async function checkForUpdates(manual = false) {
-  if (updateCheckRunning || (!manual && !updateCheckEnabled)) return;
+  if (storeManaged || updateCheckRunning || (!manual && !updateCheckEnabled)) return;
   updateCheckRunning = true;
   try {
     const release = newerDesktopRelease(app.getVersion(), await fetchDesktopReleases());
@@ -129,12 +132,13 @@ function updateMenu() {
 
 function start() {
   app.whenReady().then(async () => {
-    await readUpdatePreference();
+    if (!storeManaged) await readUpdatePreference();
+    const updates = storeManaged ? [] : [updateMenu()];
     Menu.setApplicationMenu(Menu.buildFromTemplate(process.platform === 'darwin' ? [
-      { role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }, updateMenu(),
-    ] : [{ role: 'editMenu' }, { role: 'windowMenu' }, updateMenu()]));
+      { role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }, ...updates,
+    ] : [{ role: 'editMenu' }, { role: 'windowMenu' }, ...updates]));
     await createWindow();
-    void checkForUpdates();
+    if (!storeManaged) void checkForUpdates();
     app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) void createWindow().catch(() => app.quit()); });
   }).catch(error => { console.error('Enclave failed to start:', error.message); app.exit(1); });
   app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
