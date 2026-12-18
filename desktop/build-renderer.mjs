@@ -22,6 +22,8 @@ try {
   for (const text of ['100% Client-Side Processing', 'All File Extensions', 'Safari and browsers on iPhone', 'Save offline .html']) assert.ok(!html.includes(text), `Desktop unexpectedly contains ${text}`);
   assert.ok(html.includes('Secure File Encryption') && html.includes('Encryption') && html.includes('Decryption'));
   assert.ok(html.includes("connect-src 'none'"));
+  assert.match(html, /<html\b[^>]*class="dark"/);
+  assert.ok(html.includes("Switch to light mode"));
   await rm(renderer, { recursive: true, force: true });
   await mkdir(renderer, { recursive: true });
   for (const relative of ['index.html', '_next/static', 'favicon.svg', 'logo.png', 'THIRD_PARTY_LICENSES.txt']) {

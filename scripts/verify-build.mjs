@@ -32,6 +32,14 @@ for (const path of await findHostedHtml(outputDirectory)) {
 const offlinePath = join(outputDirectory, "enclave.html")
 const offline = await readFile(offlinePath)
 const expectedChecksum = (await readFile(`${offlinePath}.sha256`, "utf8")).trim().split(/\s+/, 1)[0]
+for (const [label, html] of [
+  ["hosted", await readFile(join(outputDirectory, "index.html"), "utf8")],
+  ["offline", offline.toString("utf8")],
+]) {
+  if (!/<html\b[^>]*class="dark"/.test(html) || !html.includes("Switch to light mode")) {
+    throw new Error(`${label} edition does not default to dark mode with a theme switch`)
+  }
+}
 const notices = await readFile(join(projectDirectory, "public/THIRD_PARTY_LICENSES.txt"), "utf8")
 if (await readFile(join(outputDirectory, "THIRD_PARTY_LICENSES.txt"), "utf8") !== notices) {
   throw new Error("Hosted third-party license notices were not preserved")

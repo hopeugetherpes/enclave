@@ -1,7 +1,7 @@
 "use client"
 
-import { useState } from "react"
-import { Shield, Lock, Key, Info, Mail } from "lucide-react"
+import { useEffect, useState } from "react"
+import { Shield, Lock, Key, Info, Mail, Lightbulb } from "lucide-react"
 import { EncryptionTab } from "@/components/encryption-tab"
 import { DecryptionTab } from "@/components/decryption-tab"
 import { AboutDialog } from "@/components/about-dialog"
@@ -11,6 +11,25 @@ const desktopEdition = process.env.NEXT_PUBLIC_ENCLAVE_DESKTOP === "1"
 export default function HomePage() {
   const [activeTab, setActiveTab] = useState<"encrypt" | "decrypt">("encrypt")
   const [showAbout, setShowAbout] = useState(false)
+  const [theme, setTheme] = useState<"dark" | "light">("dark")
+
+  useEffect(() => {
+    // Only the appearance choice is stored; no file, key or password is persisted.
+    // The standalone HTML may be opened with browser storage disabled.
+    try {
+      if (localStorage.getItem("enclave-theme") === "light") {
+        document.documentElement.classList.remove("dark")
+        setTheme("light")
+      }
+    } catch {}
+  }, [])
+
+  function toggleTheme() {
+    const next = theme === "dark" ? "light" : "dark"
+    document.documentElement.classList.toggle("dark", next === "dark")
+    setTheme(next)
+    try { localStorage.setItem("enclave-theme", next) } catch {}
+  }
 
   return (
     <div className="min-h-screen bg-background">
@@ -32,6 +51,15 @@ export default function HomePage() {
             </div>
           </div>
           <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+              title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+            >
+              <Lightbulb className="h-5 w-5" aria-hidden="true" />
+            </button>
             <a
               href="https://pgp-offline.anatole.co"
               target="_blank"
@@ -116,8 +144,7 @@ export default function HomePage() {
                 href="https://github.com/hopeugetherpes/enclave/blob/main/LICENSE"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="hover:opacity-80 transition-opacity"
-                style={{ color: "#36b3fd" }}
+                className="text-primary hover:opacity-80 transition-opacity"
               >
                 CC0
               </a>{" "}
@@ -127,8 +154,7 @@ export default function HomePage() {
               <a
                 href="/enclave.html"
                 download="Enclave.html"
-                className="hover:opacity-80 transition-opacity underline underline-offset-2"
-                style={{ color: "#36b3fd" }}
+                className="text-primary hover:opacity-80 transition-opacity underline underline-offset-2"
                 aria-label="Download Enclave as a standalone offline HTML file"
               >
                 Save offline .html
@@ -139,8 +165,7 @@ export default function HomePage() {
                 href="https://github.com/hopeugetherpes/enclave/blob/main/PRIVACY.md"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="hover:opacity-80 transition-opacity underline underline-offset-2"
-                style={{ color: "#36b3fd" }}
+                className="text-primary hover:opacity-80 transition-opacity underline underline-offset-2"
               >
                 Privacy &amp; threat model
               </a>

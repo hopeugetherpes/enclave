@@ -71,7 +71,7 @@ async function createWindow({ show = true } = {}) {
   const ses = await initialise();
   const win = new BrowserWindow({
     title: 'Enclave', width: 1000, height: 800, minWidth: 400, minHeight: 500,
-    show, autoHideMenuBar: false,
+    show, autoHideMenuBar: false, backgroundColor: "#0a0a0a",
     icon: path.join(__dirname, 'renderer', 'logo.png'),
     webPreferences: {
       session: ses, sandbox: true, contextIsolation: true, nodeIntegration: false,
