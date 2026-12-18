@@ -38,6 +38,12 @@ Enclave provides authenticated XChaCha20-Poly1305 password encryption and OpenPG
 4. Click "Decrypt File" to restore your original file
 5. Download the decrypted file
 
+### Recover Redacted notebook backups
+
+The Password decryption method also accepts [Redacted](https://github.com/hopeugetherpes/redacted) `.encrypted` backups using the `REDACTED-backup-v1` format (including older backups named `.redacted`). Choose the backup, select Password, enter its original notebook password, and download `redacted-notepad.json`. All note titles and HTML content are preserved as JSON strings; Enclave does not render this HTML or export the notebook identifier or write capability.
+
+Recovery is entirely local in both web and standalone offline editions, with no server requests or additional dependencies. This is read-only compatibility with Redacted's encrypted export format, not a way to restore a live notebook or create Redacted backups in Enclave. Redacted's 350,000-byte backup envelope and 250,000-byte plaintext limits apply. The existing Enclave password, PGP and age formats are unchanged.
+
 ### Password Requirements
 For maximum security, passwords must include:
 - ✅ At least 16 characters

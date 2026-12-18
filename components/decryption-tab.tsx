@@ -110,10 +110,10 @@ export function DecryptionTab() {
             <AlertCircle className="w-5 h-5 text-red-500 flex-shrink-0 mt-0.5" />
             <div>
               <p className="font-semibold text-red-500">
-                This file was not encrypted using Enclave or the file may be corrupted!
+                This file has an unsupported format or may be corrupted.
               </p>
               <p className="text-sm text-muted-foreground mt-1">
-                Please ensure you selected the correct file that was encrypted with Enclave.
+                Choose an Enclave-encrypted file or a Redacted backup and the matching decryption method.
               </p>
             </div>
           </div>
@@ -158,6 +158,11 @@ export function DecryptionTab() {
               Post-Quantum Encryption
             </Button>
           </div>
+          {decryptionMethod === "password" && (
+            <p className="text-sm text-muted-foreground mt-3">
+              Also supports Redacted .encrypted notebook backups. Enter the original notebook password to recover all notes as a JSON file.
+            </p>
+          )}
           {decryptionMethod === "age" && <AgeModeOptions value={ageMode} disabled={isDecrypting} onChange={mode => { setAgeKey(""); setPassword(""); setAgeMode(mode) }} />}
         </div>
       )}
