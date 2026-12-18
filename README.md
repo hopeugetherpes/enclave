@@ -1,12 +1,29 @@
 <h1 align="center">🔒 Enclave</h1>
 
+<!-- Update the four version-specific asset URLs and release link when publishing a new Desktop version. -->
+<p align="center">
+  <a href="https://github.com/hopeugetherpes/enclave/releases/download/desktop-v0.1.0-beta.1/Enclave-Desktop-0.1.0-beta.1-win-x64.exe"><img src="docs/assets/desktop-windows.svg" alt="Download Enclave for Windows x64 (.exe)" width="122" height="40"></a>
+  <a href="https://github.com/hopeugetherpes/enclave/releases/download/desktop-v0.1.0-beta.1/Enclave-Desktop-0.1.0-beta.1-mac-arm64.dmg"><img src="docs/assets/desktop-macos-arm64.svg" alt="Download Enclave for macOS Apple Silicon (.dmg)" width="153" height="40"></a>
+  <a href="https://github.com/hopeugetherpes/enclave/releases/download/desktop-v0.1.0-beta.1/Enclave-Desktop-0.1.0-beta.1-mac-x64.dmg"><img src="docs/assets/desktop-macos-intel.svg" alt="Download Enclave for macOS Intel (.dmg)" width="123" height="40"></a>
+  <a href="https://github.com/hopeugetherpes/enclave/releases/download/desktop-v0.1.0-beta.1/Enclave-Desktop-0.1.0-beta.1-linux-amd64.deb"><img src="docs/assets/desktop-linux.svg" alt="Download Enclave for Linux amd64 (.deb)" width="122" height="40"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/hopeugetherpes/enclave/releases/tag/desktop-v0.1.0-beta.1">Enclave Desktop 0.1.0-beta.1 (beta)</a> ·
+  <a href="https://github.com/hopeugetherpes/enclave/releases/download/desktop-v0.1.0-beta.1/Enclave-Desktop-0.1.0-beta.1-linux-x86_64.AppImage">Linux AppImage</a> ·
+  <a href="docs/DESKTOP.md">Installation &amp; checksum verification</a> ·
+  <a href="https://enclave.anatole.co">Web app</a>
+</p>
+
 # **Secure File Encryption**
 
-Enclave is a privacy-focused lightweight encryption web-app that allows you to encrypt and decrypt any file type locally in your browser without any data ever leaving your device. Built with security and privacy as core principles.
+Enclave is a privacy-focused encryption application for Windows, macOS, Linux and the web. Encrypt and decrypt any file type locally, without uploading your files, passwords or keys. Built with security and privacy as core principles.
 
 ## Enclave Desktop (experimental)
 
-The optional Electron desktop edition uses the same local encryption engine and file formats as Enclave. See [desktop documentation](docs/DESKTOP.md) for Windows, macOS and Linux packages, privacy-preserving update notifications, and build instructions. Desktop releases are separate from the web and offline HTML editions.
+Install Enclave on Windows (x64), macOS (Apple Silicon and Intel), or Linux (Debian/Ubuntu amd64 or AppImage). The Electron desktop edition works offline and uses the same local encryption engine and file formats as the web and standalone HTML editions, including Password, OpenPGP, experimental post-quantum age, and Redacted backup recovery. The optional update notification checks the public GitHub Releases API; it never uploads file data or silently installs updates.
+
+Desktop installers are published separately from the web/offline HTML releases. Verify the signed SHA-256 checksums before installing. The current Windows installers are not Authenticode-signed; macOS builds are ad-hoc signed, not notarized. See [desktop documentation](docs/DESKTOP.md) for installation, checksum verification, and build instructions.
 
 ## Experimental Age integration
 
@@ -20,7 +37,7 @@ Enclave provides authenticated XChaCha20-Poly1305 password encryption and OpenPG
 - 🔐 **XChaCha20-Poly1305 Encryption** - Implemented with [Libsodium](https://github.com/jedisct1/libsodium)
 - 📁 **Universal File Support** - Encrypt any file type (documents, images, videos, etc.)
 - 📦 **Chunked Processing** - No application-imposed limit; practical limits depend on the browser, memory, and encryption method
-- 🌐 **Local Processing** - No file, password, or key upload and no runtime API connection
+- 🌐 **Local Processing** - No file, password, or key upload; no runtime API connection in the web/offline edition. Desktop update checks are optional.
 - 🎯 **No Application Data Collection** - No analytics, account, database, or telemetry in the application
 - 📱 **Cross-Platform** - Works on any device with a modern browser
 - 🆓 **[Open Source](https://github.com/hopeugetherpes/enclave)** - Fully auditable code under [CC0](https://github.com/hopeugetherpes/enclave/blob/main/LICENSE) license
