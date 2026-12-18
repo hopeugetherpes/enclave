@@ -19,18 +19,6 @@
 
 Enclave is a privacy-focused encryption application for Windows, macOS, Linux and the web. Encrypt and decrypt any file type locally, without uploading your files, passwords or keys. Built with security and privacy as core principles.
 
-## Enclave Desktop (experimental)
-
-Install Enclave on Windows (x64), macOS (Apple Silicon and Intel), or Linux (Debian/Ubuntu amd64 or AppImage). The Electron desktop edition works offline and uses the same local encryption engine and file formats as the web and standalone HTML editions, including Password, OpenPGP, experimental post-quantum age, and Redacted backup recovery. The optional update notification checks the public GitHub Releases API; it never uploads file data or silently installs updates.
-
-Desktop installers are published separately from the web/offline HTML releases. Verify the signed SHA-256 checksums before installing. The current Windows installers are not Authenticode-signed; macOS builds are ad-hoc signed, not notarized. See [desktop documentation](docs/DESKTOP.md) for installation, checksum verification, and build instructions.
-
-The web, offline HTML and desktop editions start in dark mode. Use the lightbulb in the header to switch themes. Web browsers may remember the appearance choice locally; the desktop renderer retains it only for the current session.
-
-## Experimental Age integration
-
-Enclave offers optional experimental native age encryption: hybrid post-quantum keys (ML-KEM-768 + X25519), symmetric passphrase-only encryption (scrypt + ChaCha20-Poly1305), and a two-layer hybrid key + file passphrase mode. The last mode requires both secrets and produces a nested .age.age file; private key export remains unchanged. It interoperates with age v1.4.0, using the locally checked-in Typage implementation; see [here](https://github.com/hopeugetherpes/enclave/blob/main/upstream/browser-age/README.md) for source provenance, licenses, and limitations. The existing Password and PGP formats are unchanged. These age modes are experimental.
-
 ## Purpose
 
 Enclave provides authenticated XChaCha20-Poly1305 password encryption and OpenPGP public-key encryption for any file type. Files, passwords, and keys remain inside the browser throughout encryption and decryption.
@@ -101,6 +89,17 @@ Enclave implements industry-standard cryptographic practices:
 
 Read [PRIVACY.md](PRIVACY.md) for the complete threat model, host metadata, ciphertext leakage, browser-memory caveats, and offline verification guidance. The dated findings and remediations from the repository review are recorded in [SECURITY_AUDIT.md](SECURITY_AUDIT.md).
 
+## Desktop Software Version
+
+Install Enclave on Windows (x64), macOS (Apple Silicon and Intel), or Linux (Debian/Ubuntu amd64 or AppImage). The Electron desktop edition works offline and uses the same local encryption engine and file formats as the web and standalone HTML editions, including Password, OpenPGP, experimental post-quantum age, and Redacted backup recovery. The optional update notification checks the public GitHub Releases API; it never uploads file data or silently installs updates.
+
+Desktop installers are published separately from the web/offline HTML releases. Verify the signed SHA-256 checksums before installing. The current Windows installers are not Authenticode-signed; macOS builds are ad-hoc signed, not notarized. See [desktop documentation](docs/DESKTOP.md) for installation, checksum verification, and build instructions.
+
+The web, offline HTML and desktop editions start in dark mode. Use the lightbulb in the header to switch themes. Web browsers may remember the appearance choice locally; the desktop renderer retains it only for the current session.
+
+## Experimental Post-Quantum Encryption (Age)
+
+Enclave offers optional experimental native age encryption: hybrid post-quantum keys (ML-KEM-768 + X25519), symmetric passphrase-only encryption (scrypt + ChaCha20-Poly1305), and a two-layer hybrid key + file passphrase mode. The last mode requires both secrets and produces a nested .age.age file; private key export remains unchanged. It interoperates with age v1.4.0, using the locally checked-in Typage implementation; see [here](https://github.com/hopeugetherpes/enclave/blob/main/upstream/browser-age/README.md) for source provenance, licenses, and limitations. The existing Password and PGP formats are unchanged. These age modes are experimental.
 
 ## Development
 
