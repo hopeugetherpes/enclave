@@ -1,0 +1,46 @@
+appId: co.anatole.enclave
+productName: Enclave
+copyright: Enclave contributors — CC0-1.0; third-party licenses apply
+artifactName: Enclave-Desktop-${version}-${os}-${arch}.${ext}
+files:
+  - entry.cjs
+  - main.cjs
+  - security.cjs
+  - update.cjs
+  - renderer/**/*
+  - package.json
+asar: true
+npmRebuild: false
+buildDependenciesFromSource: false
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  onlyLoadAppFromAsar: true
+  grantFileProtocolExtraPrivileges: false
+  enableEmbeddedAsarIntegrityValidation: true
+directories:
+  output: dist
+  buildResources: renderer
+mac:
+  target: dmg
+  category: public.app-category.utilities
+  icon: renderer/logo.png
+  identity: '-'
+  hardenedRuntime: true
+  notarize: false
+win:
+  target: nsis
+  icon: renderer/logo.png
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+linux:
+  target:
+    - deb
+    - AppImage
+  icon: renderer/logo.png
+  category: Utility
+  maintainer: Enclave contributors <github@pgp.anatole.co>
+  synopsis: Local file encryption without an account

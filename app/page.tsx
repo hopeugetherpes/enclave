@@ -6,20 +6,22 @@ import { EncryptionTab } from "@/components/encryption-tab"
 import { DecryptionTab } from "@/components/decryption-tab"
 import { AboutDialog } from "@/components/about-dialog"
 
+const desktopEdition = process.env.NEXT_PUBLIC_ENCLAVE_DESKTOP === "1"
+
 export default function HomePage() {
   const [activeTab, setActiveTab] = useState<"encrypt" | "decrypt">("encrypt")
   const [showAbout, setShowAbout] = useState(false)
 
   return (
     <div className="min-h-screen bg-background">
-      <a
+      {!desktopEdition && <a
         href="https://github.com/hopeugetherpes/enclave/blob/main/public/safari_libsodium_crypto.md"
         target="_blank"
         rel="noopener noreferrer"
         className="block w-full bg-neutral-600 px-4 py-2 text-center text-sm font-medium leading-5 text-white transition-colors hover:bg-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white"
       >
         Safari and browsers on iPhone may fail on large files because of WebKit memory limits.
-      </a>
+      </a>}
 
       {/* Header */}
       <header className="border-b border-border">
@@ -63,7 +65,7 @@ export default function HomePage() {
         </div>
 
         {/* Privacy Notice */}
-        <div className="bg-primary/5 border border-primary/20 rounded-lg p-4 mb-8 flex items-start gap-3">
+        {!desktopEdition && <div className="bg-primary/5 border border-primary/20 rounded-lg p-4 mb-8 flex items-start gap-3">
           <Shield className="w-5 h-5 text-primary mt-0.5 flex-shrink-0" />
           <div className="text-sm">
             <p className="font-medium text-foreground mb-1">100% Client-Side Processing</p>
@@ -73,7 +75,7 @@ export default function HomePage() {
               locally and are never uploaded by Enclave.
             </p>
           </div>
-        </div>
+        </div>}
 
         {/* Tabs */}
         <div className="bg-muted rounded-lg p-1 flex gap-1 mb-8">
@@ -121,7 +123,7 @@ export default function HomePage() {
               </a>{" "}
               Enclave — Open source - public domain
             </p>
-            <p className="mt-1 text-xs" data-offline-download>
+            {!desktopEdition && <p className="mt-1 text-xs" data-offline-download>
               <a
                 href="/enclave.html"
                 download="Enclave.html"
@@ -131,7 +133,7 @@ export default function HomePage() {
               >
                 Save offline .html
               </a>
-            </p>
+            </p>}
             <p className="mt-1 text-xs">
               <a
                 href="https://github.com/hopeugetherpes/enclave/blob/main/PRIVACY.md"

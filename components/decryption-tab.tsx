@@ -97,7 +97,7 @@ export function DecryptionTab() {
           <h3 className="font-semibold text-lg">Choose a file to decrypt</h3>
         </div>
         <FileUpload file={file} onFileSelect={setFile} disabled={isDecrypting || !!decryptedBlob} />
-        {!file && (
+        {!file && process.env.NEXT_PUBLIC_ENCLAVE_DESKTOP !== "1" && (
           <div className="mt-6">
             <FeaturesPanel />
           </div>

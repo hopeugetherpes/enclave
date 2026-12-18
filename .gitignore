@@ -10,3 +10,9 @@ out/
 .DS_Store
 *.log
 *.tsbuildinfo
+
+# Desktop generated assets and packages
+desktop/renderer/
+desktop/dist/
+desktop/build-resources/
+.desktop-build-*/

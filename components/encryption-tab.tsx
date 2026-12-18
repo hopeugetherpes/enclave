@@ -87,7 +87,7 @@ export function EncryptionTab() {
           <h3 className="font-semibold text-lg">Choose a file to encrypt</h3>
         </div>
         <FileUpload file={file} onFileSelect={setFile} disabled={isEncrypting || !!encryptedBlob} />
-        {!file && (
+        {!file && process.env.NEXT_PUBLIC_ENCLAVE_DESKTOP !== "1" && (
           <div className="mt-6">
             <FeaturesPanel />
           </div>
