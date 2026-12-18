@@ -2,6 +2,7 @@ import _sodium from "libsodium-wrappers-sumo"
 import * as openpgp from "openpgp"
 import { encryptAgeFile, decryptAgeFile } from "./age.ts"
 import { sanitizeDownloadName } from "./download.ts"
+import { decryptRedactedBackup } from "./redacted.ts"
 
 const STREAM_CHUNK_SIZE = 4 * 1024 * 1024
 const LEGACY_CHUNK_SIZE = 64 * 1024 * 1024
@@ -195,9 +196,17 @@ async function decryptFileWithPassword(
   onProgress?: (progress: number) => void,
 ) {
   const firstBytes = await readSlice(file, 0, MAGIC.length)
-  return isCurrentFormat(firstBytes)
-    ? decryptCurrentPasswordFormat(file, password, onProgress)
-    : decryptLegacyPasswordFormat(file, password, onProgress)
+  if (isCurrentFormat(firstBytes)) return decryptCurrentPasswordFormat(file, password, onProgress)
+  // A legacy Enclave header begins with a bounded little-endian metadata length.
+  // Redacted exports UTF-8 JSON. Dispatch without relying on filename extensions,
+  // and never fall back to another format after an authentication failure.
+  if (firstBytes.length >= 4) {
+    const legacyLength = readUint32(firstBytes, 0)
+    if (legacyLength >= 10 && legacyLength <= 10_000) {
+      return decryptLegacyPasswordFormat(file, password, onProgress)
+    }
+  }
+  return decryptRedactedBackup(file, password, onProgress)
 }
 
 async function decryptCurrentPasswordFormat(
