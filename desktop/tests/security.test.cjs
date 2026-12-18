@@ -36,3 +36,18 @@ test('update check recognizes only newer desktop release tags, not offline relea
   assert.equal(newerDesktopRelease('0.1.0', entries), null);
   assert.deepEqual(newerDesktopRelease('0.1.0-beta.10', [...entries, {tag_name:'desktop-v0.1.0',draft:false,prerelease:false}]), {version:'0.1.0',url:'https://github.com/hopeugetherpes/enclave/releases/tag/desktop-v0.1.0'});
 });
+
+const { storeConfig } = require('../store-config.cjs');
+test('Store package requires a real-shaped identity and monotonic numeric version, with revision zero', () => {
+  const values = { identity: 'Example.Enclave', publisher: 'CN=Example', publisherDisplayName: 'Example', displayName: 'Enclave', version: '1.0.0' };
+  const config = storeConfig(values);
+  assert.equal(config.appx.identityName, values.identity);
+  assert.equal(config.appx.publisher, values.publisher);
+  assert.equal(config.appx.setBuildNumber, false);
+  assert.deepEqual(config.appx.capabilities, ['runFullTrust']);
+  assert.equal(config.extraMetadata.enclaveDistribution, 'microsoft-store');
+  assert.equal(config.win.target, 'appx');
+  for (const version of ['0.1.0', '1.0.0.1', '1.0.0-beta.1', '1.65536.0', '1.01.0']) assert.throws(() => storeConfig({...values, version}));
+  assert.throws(() => storeConfig({...values, publisher: ''}));
+  assert.throws(() => storeConfig({...values, identity: 'invalid identity'}));
+});

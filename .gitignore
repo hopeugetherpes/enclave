@@ -16,3 +16,5 @@ desktop/renderer/
 desktop/dist/
 desktop/build-resources/
 .desktop-build-*/
+
+desktop/dist-store/

@@ -26,6 +26,7 @@ checks the public GitHub Releases API for newer desktop versions. GitHub receive
 IP address and request timing, but the request includes no credentials or installed version. Enclave performs the version
 comparison locally and only offers a link to the official release; installation is manual. Disable the startup check
 from the Updates menu to use the desktop edition without this request. The application works offline.
+The Microsoft Store distribution, if certified, disables Enclave’s GitHub update check and relies on Microsoft Store updates; the Store may process ordinary installation and update metadata under its own privacy policy.
 See [Desktop documentation](docs/DESKTOP.md).
 
 ## What encrypted files reveal
