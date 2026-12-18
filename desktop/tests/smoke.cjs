@@ -82,6 +82,11 @@ async function run() {
     await click('Decryption');
     await until("document.body.innerText.includes('Choose a file to decrypt')");
     await checkPanels();
+    assert.equal(await js("document.documentElement.classList.contains('dark')"), true);
+    await js("document.querySelector('button[aria-label=\"Switch to light mode\"]').click()");
+    await until("!document.documentElement.classList.contains('dark')");
+    await js("document.querySelector('button[aria-label=\"Switch to dark mode\"]').click()");
+    await until("document.documentElement.classList.contains('dark')");
     await click('Encryption');
     await until("document.body.innerText.includes('Choose a file to encrypt')");
     await loadFile('smoke.txt', plain);

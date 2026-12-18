@@ -2,15 +2,15 @@
 
 <!-- Update the four version-specific asset URLs and release link when publishing a new Desktop version. -->
 <p align="center">
-  <a href="https://github.com/hopeugetherpes/enclave/releases/download/desktop-v0.1.0-beta.1/Enclave-Desktop-0.1.0-beta.1-win-x64.exe"><img src="docs/assets/desktop-windows.svg" alt="Download Enclave for Windows x64 (.exe)" width="122" height="40"></a>
-  <a href="https://github.com/hopeugetherpes/enclave/releases/download/desktop-v0.1.0-beta.1/Enclave-Desktop-0.1.0-beta.1-mac-arm64.dmg"><img src="docs/assets/desktop-macos-arm64.svg" alt="Download Enclave for macOS Apple Silicon (.dmg)" width="153" height="40"></a>
-  <a href="https://github.com/hopeugetherpes/enclave/releases/download/desktop-v0.1.0-beta.1/Enclave-Desktop-0.1.0-beta.1-mac-x64.dmg"><img src="docs/assets/desktop-macos-intel.svg" alt="Download Enclave for macOS Intel (.dmg)" width="123" height="40"></a>
-  <a href="https://github.com/hopeugetherpes/enclave/releases/download/desktop-v0.1.0-beta.1/Enclave-Desktop-0.1.0-beta.1-linux-amd64.deb"><img src="docs/assets/desktop-linux.svg" alt="Download Enclave for Linux amd64 (.deb)" width="122" height="40"></a>
+  <a href="https://github.com/hopeugetherpes/enclave/releases/download/desktop-v0.1.0-beta.2/Enclave-Desktop-0.1.0-beta.2-win-x64.exe"><img src="docs/assets/desktop-windows.svg" alt="Download Enclave for Windows x64 (.exe)" width="122" height="40"></a>
+  <a href="https://github.com/hopeugetherpes/enclave/releases/download/desktop-v0.1.0-beta.2/Enclave-Desktop-0.1.0-beta.2-mac-arm64.dmg"><img src="docs/assets/desktop-macos-arm64.svg" alt="Download Enclave for macOS Apple Silicon (.dmg)" width="153" height="40"></a>
+  <a href="https://github.com/hopeugetherpes/enclave/releases/download/desktop-v0.1.0-beta.2/Enclave-Desktop-0.1.0-beta.2-mac-x64.dmg"><img src="docs/assets/desktop-macos-intel.svg" alt="Download Enclave for macOS Intel (.dmg)" width="123" height="40"></a>
+  <a href="https://github.com/hopeugetherpes/enclave/releases/download/desktop-v0.1.0-beta.2/Enclave-Desktop-0.1.0-beta.2-linux-amd64.deb"><img src="docs/assets/desktop-linux.svg" alt="Download Enclave for Linux amd64 (.deb)" width="122" height="40"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/hopeugetherpes/enclave/releases/tag/desktop-v0.1.0-beta.1">Enclave Desktop 0.1.0-beta.1 (beta)</a> ·
-  <a href="https://github.com/hopeugetherpes/enclave/releases/download/desktop-v0.1.0-beta.1/Enclave-Desktop-0.1.0-beta.1-linux-x86_64.AppImage">Linux AppImage</a> ·
+  <a href="https://github.com/hopeugetherpes/enclave/releases/tag/desktop-v0.1.0-beta.2">Enclave Desktop 0.1.0-beta.2 (beta)</a> ·
+  <a href="https://github.com/hopeugetherpes/enclave/releases/download/desktop-v0.1.0-beta.2/Enclave-Desktop-0.1.0-beta.2-linux-x86_64.AppImage">Linux AppImage</a> ·
   <a href="docs/DESKTOP.md">Installation &amp; checksum verification</a> ·
   <a href="https://enclave.anatole.co">Web app</a>
 </p>
@@ -24,6 +24,8 @@ Enclave is a privacy-focused encryption application for Windows, macOS, Linux an
 Install Enclave on Windows (x64), macOS (Apple Silicon and Intel), or Linux (Debian/Ubuntu amd64 or AppImage). The Electron desktop edition works offline and uses the same local encryption engine and file formats as the web and standalone HTML editions, including Password, OpenPGP, experimental post-quantum age, and Redacted backup recovery. The optional update notification checks the public GitHub Releases API; it never uploads file data or silently installs updates.
 
 Desktop installers are published separately from the web/offline HTML releases. Verify the signed SHA-256 checksums before installing. The current Windows installers are not Authenticode-signed; macOS builds are ad-hoc signed, not notarized. See [desktop documentation](docs/DESKTOP.md) for installation, checksum verification, and build instructions.
+
+The web, offline HTML and desktop editions start in dark mode. Use the lightbulb in the header to switch themes. Web browsers may remember the appearance choice locally; the desktop renderer retains it only for the current session.
 
 ## Experimental Age integration
 

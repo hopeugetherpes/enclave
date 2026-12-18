@@ -71,9 +71,11 @@ separate. No signing certificates or Microsoft credentials belong in the reposit
 
 After reserving the app name in Partner Center, open **Product identity** and
 copy the package identity name, publisher DN, publisher display name and reserved
-application name verbatim. Run the **Enclave Desktop** workflow on `main` using
-these inputs and a numeric Store version (`1.0.0` for the first submission, then
-increment as appropriate; the fourth component is reserved for the Store).
+application name verbatim. Main-branch pushes build the Store artifact for Enclave
+Desktop using the public Partner Center identity in the workflow; increment the
+three-component Store version for each new submission (the fourth component is
+reserved for the Store). To build for a different identity or version, manually
+run the **Enclave Desktop** workflow on `main` with all five Store inputs.
 The workflow creates `store-submission-unsigned-appx` as an Actions artifact.
 Do not submit `store-test-package-do-not-submit`: those builds use dummy identities.
 The real AppX is submitted manually through Partner Center. The listing must
