@@ -1,0 +1,23 @@
+{
+  "name": "enclave-desktop",
+  "version": "0.1.0-beta.1",
+  "description": "Enclave \u2014 local file encryption for desktop",
+  "author": "Enclave contributors",
+  "homepage": "https://github.com/hopeugetherpes/enclave",
+  "license": "CC0-1.0",
+  "private": true,
+  "main": "entry.cjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test tests/*.test.cjs",
+    "smoke": "electron tests/smoke.cjs",
+    "package": "electron-builder --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "overrides": {
+    "tar": "8.1.10"
+  }
+}

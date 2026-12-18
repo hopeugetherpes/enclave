@@ -1,6 +1,6 @@
 # Privacy and threat model
 
-Enclave performs encryption and decryption in the browser. The application has no analytics, advertising, account,
+Enclave performs encryption and decryption locally. The web and offline HTML editions have no analytics, advertising, account,
 database, upload endpoint, or runtime API. A restrictive Content Security Policy blocks `fetch`, XHR, WebSocket,
 EventSource, and beacon connections, and prevents remote scripts, images, fonts, media, frames, and form submissions.
 
@@ -17,6 +17,16 @@ For the strongest protection against a compromised host, DNS, or live deployment
 from a GitHub Release, verify its Sigstore signature and SHA-256 checksum, disconnect from the network, and then open
 the verified file locally. The offline edition has a separate policy with `connect-src 'none'` and embeds all runtime
 resources.
+
+## Desktop edition: optional update check
+
+The experimental Electron edition includes the same local encryption engine and does not upload files, filenames,
+passwords, keys or decrypted content. Its renderer cannot make network requests. At startup, a separate native process
+checks the public GitHub Releases API for newer desktop versions. GitHub receives ordinary connection metadata such as
+IP address and request timing, but the request includes no credentials or installed version. Enclave performs the version
+comparison locally and only offers a link to the official release; installation is manual. Disable the startup check
+from the Updates menu to use the desktop edition without this request. The application works offline.
+See [Desktop documentation](docs/DESKTOP.md).
 
 ## What encrypted files reveal
 
