@@ -119,7 +119,7 @@ export default function HomePage() {
               >
                 CC0
               </a>{" "}
-              Enclave code — public domain; third-party licenses apply
+              Enclave — Open source - public domain
             </p>
             <p className="mt-1 text-xs" data-offline-download>
               <a
