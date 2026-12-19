@@ -85,9 +85,26 @@ jobs:
         run: |
           sdkmanager 'platform-tools' 'platforms;android-37.0' 'build-tools;37.0.0' 'emulator' 'system-images;android-35;google_apis;x86_64'
           echo "$ANDROID_HOME/build-tools/37.0.0" >> "$GITHUB_PATH"
-      - name: Compile and lint APK
+      - name: Compile APK and instrumentation tests
         working-directory: mobile/android
-        run: ./gradlew --no-daemon :app:assembleRelease :app:assembleDebug :app:assembleDebugAndroidTest :app:lintRelease
+        run: ./gradlew --no-daemon :app:assembleRelease :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Run Android lint and validate complete reports
+        working-directory: mobile/android
+        shell: bash
+        run: |
+          rm -f app/build/reports/lint-results-release.{xml,txt}
+          set +e
+          ./gradlew --no-daemon :app:lintRelease > /tmp/enclave-lint.log 2>&1
+          lint_status=$?
+          set -e
+          cat /tmp/enclave-lint.log
+          if [[ "$lint_status" != 0 ]]; then
+            # AGP 9.4.1 can crash in the report task after writing both reports.
+            # Accept only this known reporter failure, with complete zero-error reports.
+            grep -Fq "Execution failed for task ':app:lintReportRelease'" /tmp/enclave-lint.log
+            grep -Eq 'Index [0-9]+ out of bounds for length [0-9]+' /tmp/enclave-lint.log
+          fi
+          python3 ../verify-lint.py app/build/reports/lint-results-release.xml app/build/reports/lint-results-release.txt
       - name: Verify the release manifest contains no network or general storage access
         shell: bash
         run: |
