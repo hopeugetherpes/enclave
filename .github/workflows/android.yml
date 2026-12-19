@@ -83,7 +83,7 @@ jobs:
           cmdline-tools-version: 15859902
       - name: Install Android SDK and emulator
         run: |
-          sdkmanager 'platform-tools' 'platforms;android-37' 'build-tools;37.0.0' 'emulator' 'system-images;android-35;google_apis;x86_64'
+          sdkmanager 'platform-tools' 'platforms;android-37.0' 'build-tools;37.0.0' 'emulator' 'system-images;android-35;google_apis;x86_64'
           echo "$ANDROID_HOME/build-tools/37.0.0" >> "$GITHUB_PATH"
       - name: Compile and lint APK
         working-directory: mobile/android
@@ -93,10 +93,10 @@ jobs:
         run: |
           apk=mobile/android/app/build/outputs/apk/release/app-release-unsigned.apk
           test -s "$apk"
-          permissions="$($ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer manifest permissions "$apk")"
+          permissions="$(apkanalyzer manifest permissions "$apk")"
           printf '%s\n' "$permissions"
           if grep -Eq 'android.permission.(INTERNET|MANAGE_EXTERNAL_STORAGE|READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE|READ_MEDIA_[A-Z_]+|CAMERA|RECORD_AUDIO)' <<< "$permissions"; then exit 1; fi
-          "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest print "$apk" > /tmp/enclave-manifest.xml
+          "apkanalyzer" manifest print "$apk" > /tmp/enclave-manifest.xml
           grep -q 'android:allowBackup="false"' /tmp/enclave-manifest.xml
           grep -q 'android:usesCleartextTraffic="false"' /tmp/enclave-manifest.xml
           grep -q 'co.anatole.enclave' /tmp/enclave-manifest.xml
@@ -107,7 +107,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
           echo no | avdmanager create avd --force --name enclave-test --package 'system-images;android-35;google_apis;x86_64' --device 'pixel_6'
-          nohup emulator -avd enclave-test -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect > /tmp/enclave-emulator.log 2>&1 &
+          nohup "$ANDROID_HOME/emulator/emulator" -avd enclave-test -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect > /tmp/enclave-emulator.log 2>&1 &
           timeout 300 adb wait-for-device
           timeout 300 bash -c 'until [[ "$(adb shell getprop sys.boot_completed | tr -d "\r")" == 1 ]]; do sleep 5; done'
           adb shell input keyevent 82

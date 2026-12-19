@@ -18,7 +18,7 @@ The Android edition uses [Capacitor](https://github.com/ionic-team/capacitor) 9.
 
 ## Build and verification
 
-Use Node.js 24, pnpm 10.34.5, JDK 21, the Android SDK platform 37 and build-tools 37.0.0. From the repository root:
+Use Node.js 24, pnpm 10.34.5, JDK 21, the Android SDK platform 37.0 and build-tools 37.0.0. From the repository root:
 
 ```sh
 pnpm install --frozen-lockfile --ignore-scripts
