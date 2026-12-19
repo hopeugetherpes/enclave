@@ -10,10 +10,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/hopeugetherpes/enclave/releases/tag/desktop-v0.1.0-beta.2">Enclave Desktop 0.1.0-beta.2 (beta)</a> ·
   <a href="https://github.com/hopeugetherpes/enclave/releases/download/desktop-v0.1.0-beta.2/Enclave-Desktop-0.1.0-beta.2-linux-x86_64.AppImage">Linux AppImage</a> ·
   <a href="docs/DESKTOP.md">Installation &amp; checksum verification</a> ·
-  <a href="https://enclave.anatole.co">Web app</a>
 </p>
 
 # **Secure File Encryption**
