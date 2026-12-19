@@ -15,23 +15,37 @@ import static org.junit.Assert.*;
 @RunWith(AndroidJUnit4.class)
 public class OfflineSmokeTest {
     private String js(ActivityScenario<MainActivity> scenario, String script) throws Exception {
+        return js(scenario, script, 30);
+    }
+    private String js(ActivityScenario<MainActivity> scenario, String script, long timeoutSeconds) throws Exception {
         CountDownLatch latch = new CountDownLatch(1);
         AtomicReference<String> result = new AtomicReference<>();
         scenario.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(script, value -> {
             result.set(value); latch.countDown();
         }));
-        assertTrue("WebView evaluation timed out", latch.await(15, TimeUnit.SECONDS));
+        assertTrue("WebView evaluation timed out after " + timeoutSeconds + " seconds", latch.await(timeoutSeconds, TimeUnit.SECONDS));
         return result.get();
     }
     private void until(ActivityScenario<MainActivity> scenario, String script) throws Exception {
-        long end = SystemClock.elapsedRealtime() + 90_000;
-        do { if ("true".equals(js(scenario, script))) return; SystemClock.sleep(350); } while (SystemClock.elapsedRealtime() < end);
-        fail("WebView did not satisfy: " + script);
+        until(scenario, script, 90);
+    }
+    private void until(ActivityScenario<MainActivity> scenario, String script, long timeoutSeconds) throws Exception {
+        long end = SystemClock.elapsedRealtime() + TimeUnit.SECONDS.toMillis(timeoutSeconds);
+        do {
+            long remainingSeconds = Math.max(1, TimeUnit.MILLISECONDS.toSeconds(end - SystemClock.elapsedRealtime()));
+            if ("true".equals(js(scenario, script, remainingSeconds))) return;
+            SystemClock.sleep(350);
+        } while (SystemClock.elapsedRealtime() < end);
+        fail("WebView did not satisfy within " + timeoutSeconds + " seconds: " + script);
     }
     private void click(ActivityScenario<MainActivity> scenario, String label) throws Exception {
+        boolean crypto = label.equals("Encrypt File") || label.equals("Decrypt File");
+        long timeout = crypto || label.startsWith("Download ") ? 240 : 90;
         String button = "Array.from(document.querySelectorAll('button')).find(b => b.textContent.trim() === '" + label + "' && !b.disabled)";
-        until(scenario, "!!(" + button + ")");
-        js(scenario, "(" + button + ").click()");
+        until(scenario, "!!(" + button + ")", timeout);
+        // Argon2id is deliberately expensive and can occupy the WebView JS thread on a CI emulator.
+        // Keep the real click and bounded timeout; never reduce the KDF parameters or skip the round trip.
+        js(scenario, "(" + button + ").click()", crypto ? 240 : 30);
     }
     private void load(ActivityScenario<MainActivity> scenario, String blobExpression) throws Exception {
         until(scenario, "!!document.querySelector('input[type=file]')");
@@ -44,7 +58,7 @@ public class OfflineSmokeTest {
         assertEquals(PackageManager.PERMISSION_DENIED, context.checkSelfPermission("android.permission.INTERNET"));
         assertEquals(PackageManager.PERMISSION_DENIED, context.checkSelfPermission("android.permission.MANAGE_EXTERNAL_STORAGE"));
         try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
-            until(scenario, "document.body?.innerText.includes('Secure File Encryption') && !!window.Capacitor?.Plugins?.EnclaveFiles && window.isSecureContext");
+            until(scenario, "document.body?.innerText.includes('Secure File Encryption') && document.querySelector('main')?.dataset.enclaveReady === 'true' && !!window.Capacitor?.Plugins?.EnclaveFiles && window.isSecureContext");
             assertEquals("true", js(scenario, "document.documentElement.classList.contains('dark')"));
             assertEquals("true", js(scenario, "!document.body.innerText.includes('100% Client-Side Processing')"));
             click(scenario, "Decryption");
@@ -62,6 +76,7 @@ public class OfflineSmokeTest {
             until(scenario, "window.savedFinished===true && window.saved.length>0");
             js(scenario, "window.encrypted=Uint8Array.from(atob(window.saved.join('')),c=>c.charCodeAt(0));window.savedFinished=false");
             click(scenario, "Decryption");
+            until(scenario, "document.body.innerText.includes('Choose a file to decrypt')");
             load(scenario, "new File([window.encrypted], 'smoke.txt.encrypted')");
             click(scenario, "Decrypt File");
             click(scenario, "Download Decrypted File");
