@@ -44,7 +44,7 @@ public class OfflineSmokeTest {
         assertEquals(PackageManager.PERMISSION_DENIED, context.checkSelfPermission("android.permission.INTERNET"));
         assertEquals(PackageManager.PERMISSION_DENIED, context.checkSelfPermission("android.permission.MANAGE_EXTERNAL_STORAGE"));
         try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
-            until(scenario, "document.body?.innerText.includes('Secure File Encryption') && !!window.Capacitor?.Plugins?.EnclaveFiles && window.isSecureContext");
+            until(scenario, "document.body?.innerText.includes('Secure File Encryption') && document.querySelector('main')?.dataset.enclaveReady === 'true' && !!window.Capacitor?.Plugins?.EnclaveFiles && window.isSecureContext");
             assertEquals("true", js(scenario, "document.documentElement.classList.contains('dark')"));
             assertEquals("true", js(scenario, "!document.body.innerText.includes('100% Client-Side Processing')"));
             click(scenario, "Decryption");
@@ -62,6 +62,7 @@ public class OfflineSmokeTest {
             until(scenario, "window.savedFinished===true && window.saved.length>0");
             js(scenario, "window.encrypted=Uint8Array.from(atob(window.saved.join('')),c=>c.charCodeAt(0));window.savedFinished=false");
             click(scenario, "Decryption");
+            until(scenario, "document.body.innerText.includes('Choose a file to decrypt')");
             load(scenario, "new File([window.encrypted], 'smoke.txt.encrypted')");
             click(scenario, "Decrypt File");
             click(scenario, "Download Decrypted File");
