@@ -13,6 +13,7 @@ export default function HomePage() {
   const [activeTab, setActiveTab] = useState<"encrypt" | "decrypt">("encrypt")
   const [showAbout, setShowAbout] = useState(false)
   const [theme, setTheme] = useState<"dark" | "light">("dark")
+  const [rendererReady, setRendererReady] = useState(false)
 
   useEffect(() => {
     // Only the appearance choice is stored; no file, key or password is persisted.
@@ -23,6 +24,8 @@ export default function HomePage() {
         setTheme("light")
       }
     } catch {}
+    // The local Android HTML can be visible before React has attached handlers.
+    if (androidEdition) setRendererReady(true)
   }, [])
 
   function toggleTheme() {
@@ -84,7 +87,7 @@ export default function HomePage() {
       </header>
 
       {/* Main Content */}
-      <main className={`container mx-auto px-4 ${androidEdition ? "py-6" : "py-12"} max-w-4xl`}>
+      <main data-enclave-ready={androidEdition ? String(rendererReady) : undefined} className={`container mx-auto px-4 ${androidEdition ? "py-6" : "py-12"} max-w-4xl`}>
         <div className="text-center mb-8">
           <h2 className={`${androidEdition ? "text-3xl" : "text-4xl"} font-bold mb-3 text-balance`}>Secure File Encryption</h2>
           <div className="text-muted-foreground text-lg space-y-1">
@@ -109,6 +112,7 @@ export default function HomePage() {
         {/* Tabs */}
         <div className="bg-muted rounded-lg p-1 flex gap-1 mb-8">
           <button
+            disabled={androidEdition && !rendererReady}
             onClick={() => setActiveTab("encrypt")}
             className={`flex-1 py-3 px-4 rounded-md font-medium transition-all ${
               activeTab === "encrypt"
@@ -120,6 +124,7 @@ export default function HomePage() {
             Encryption
           </button>
           <button
+            disabled={androidEdition && !rendererReady}
             onClick={() => setActiveTab("decrypt")}
             className={`flex-1 py-3 px-4 rounded-md font-medium transition-all ${
               activeTab === "decrypt"
