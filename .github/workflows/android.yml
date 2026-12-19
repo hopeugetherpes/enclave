@@ -125,7 +125,8 @@ jobs:
           name: android-test-results
           path: |
             mobile/android/app/build/reports/androidTests/
-            mobile/android/app/build/reports/lint-results-release.html
+            mobile/android/app/build/reports/lint-results-release.xml
+            mobile/android/app/build/reports/lint-results-release.txt
             /tmp/enclave-emulator.log
           if-no-files-found: warn
           retention-days: 7
