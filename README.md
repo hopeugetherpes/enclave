@@ -64,6 +64,16 @@ For maximum security, passwords must include:
 
 ## ⚠️  Limitations
 
+
+> [!WARNING]
+> If you forget your password, your files cannot be recovered. There is no "forgot password" option by design.
+
+
+- **Browser Compatibility**: Use a currently supported desktop browser. **[Safari and WebKit have additional limitations](https://github.com/hopeugetherpes/enclave/blob/main/public/safari_libsodium_crypto.md).**
+- **Memory Usage**: Password mode processes file content in chunks. OpenPGP mode currently loads the complete file and may require several times its size in free memory.
+- **File Safety**: Authenticated decryption does not scan recovered content for malware and does not prove who sent it.
+
+
 ### File Signature
 
 Password-encrypted files use a recognizable Enclave magic number so the app can select the current format. Changing the marker makes the file invalid, but the marker itself is not secret. OpenPGP output is identifiable as OpenPGP ciphertext.
@@ -72,10 +82,6 @@ Password-encrypted files use a recognizable Enclave magic number so the app can 
 
 Safari, browsers on iPhone, and memory-constrained mobile browsers may fail on large files because of browser and WebAssembly memory limits. There is no reliable universal 1 GB threshold. Enclave does not use a service worker.
 
-- **Password Recovery**: If you forget your password, your files cannot be recovered. There is no "forgot password" option by design.
-- **Browser Compatibility**: Use a currently supported desktop browser. **[Safari and WebKit have additional limitations](https://github.com/hopeugetherpes/enclave/blob/main/public/safari_libsodium_crypto.md).**
-- **Memory Usage**: Password mode processes file content in chunks. OpenPGP mode currently loads the complete file and may require several times its size in free memory.
-- **File Safety**: Authenticated decryption does not scan recovered content for malware and does not prove who sent it.
 
 ## 🛡️ Security Architecture
 
@@ -100,7 +106,21 @@ The web, offline HTML and desktop editions start in dark mode. Use the lightbulb
 
 Enclave Android reuses the Desktop renderer and local encryption engine through Capacitor, with the native Android system file picker, dark mode by default, and no Internet or general storage permission. Signed APK builds are distributed in [GitHub Releases](https://github.com/hopeugetherpes/enclave/releases) once Android validation succeeds. See [Android installation and security documentation](docs/ANDROID.md).
 
-## Experimental Post-Quantum Encryption (Age)
+## F-Droid 🚫
+
+After careful consideration, we have decided not to publish Enclave on F-Droid.
+While we obviously fully support open-source distribution and reproducible builds,
+
+**F-Droid’s ecosystem has become unnecessarily rigid and hostile toward independent developers.**
+
+Beyond their **drastic, all-or-nothing technical restrictions**, their submission pipeline feels 
+**deliberately designed to create as much friction as possible—forcing maintainers of projects hosted on GitHub to jump through endless hoops on GitLab just to manage metadata and fight with fragile build scripts.**
+
+Our time is much better spent actually building and securing Enclave than wrestling with F-Droid's bureaucracy :)
+
+You can always grab the official releases (including the [APK](https://github.com/hopeugetherpes/enclave/releases)) directly from our GitHub repository.
+
+## Post-Quantum Encryption (Age)
 
 Enclave offers optional experimental native age encryption: hybrid post-quantum keys (ML-KEM-768 + X25519), symmetric passphrase-only encryption (scrypt + ChaCha20-Poly1305), and a two-layer hybrid key + file passphrase mode. The last mode requires both secrets and produces a nested .age.age file; private key export remains unchanged. It interoperates with age v1.4.0, using the locally checked-in Typage implementation; see [here](https://github.com/hopeugetherpes/enclave/blob/main/upstream/browser-age/README.md) for source provenance, licenses, and limitations. The existing Password and PGP formats are unchanged. These age modes are experimental.
 
