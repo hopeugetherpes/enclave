@@ -15,23 +15,37 @@ import static org.junit.Assert.*;
 @RunWith(AndroidJUnit4.class)
 public class OfflineSmokeTest {
     private String js(ActivityScenario<MainActivity> scenario, String script) throws Exception {
+        return js(scenario, script, 30);
+    }
+    private String js(ActivityScenario<MainActivity> scenario, String script, long timeoutSeconds) throws Exception {
         CountDownLatch latch = new CountDownLatch(1);
         AtomicReference<String> result = new AtomicReference<>();
         scenario.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(script, value -> {
             result.set(value); latch.countDown();
         }));
-        assertTrue("WebView evaluation timed out", latch.await(15, TimeUnit.SECONDS));
+        assertTrue("WebView evaluation timed out after " + timeoutSeconds + " seconds", latch.await(timeoutSeconds, TimeUnit.SECONDS));
         return result.get();
     }
     private void until(ActivityScenario<MainActivity> scenario, String script) throws Exception {
-        long end = SystemClock.elapsedRealtime() + 90_000;
-        do { if ("true".equals(js(scenario, script))) return; SystemClock.sleep(350); } while (SystemClock.elapsedRealtime() < end);
-        fail("WebView did not satisfy: " + script);
+        until(scenario, script, 90);
+    }
+    private void until(ActivityScenario<MainActivity> scenario, String script, long timeoutSeconds) throws Exception {
+        long end = SystemClock.elapsedRealtime() + TimeUnit.SECONDS.toMillis(timeoutSeconds);
+        do {
+            long remainingSeconds = Math.max(1, TimeUnit.MILLISECONDS.toSeconds(end - SystemClock.elapsedRealtime()));
+            if ("true".equals(js(scenario, script, remainingSeconds))) return;
+            SystemClock.sleep(350);
+        } while (SystemClock.elapsedRealtime() < end);
+        fail("WebView did not satisfy within " + timeoutSeconds + " seconds: " + script);
     }
     private void click(ActivityScenario<MainActivity> scenario, String label) throws Exception {
+        boolean crypto = label.equals("Encrypt File") || label.equals("Decrypt File");
+        long timeout = crypto || label.startsWith("Download ") ? 240 : 90;
         String button = "Array.from(document.querySelectorAll('button')).find(b => b.textContent.trim() === '" + label + "' && !b.disabled)";
-        until(scenario, "!!(" + button + ")");
-        js(scenario, "(" + button + ").click()");
+        until(scenario, "!!(" + button + ")", timeout);
+        // Argon2id is deliberately expensive and can occupy the WebView JS thread on a CI emulator.
+        // Keep the real click and bounded timeout; never reduce the KDF parameters or skip the round trip.
+        js(scenario, "(" + button + ").click()", crypto ? 240 : 30);
     }
     private void load(ActivityScenario<MainActivity> scenario, String blobExpression) throws Exception {
         until(scenario, "!!document.querySelector('input[type=file]')");
