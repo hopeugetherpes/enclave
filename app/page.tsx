@@ -6,6 +6,7 @@ import { EncryptionTab } from "@/components/encryption-tab"
 import { DecryptionTab } from "@/components/decryption-tab"
 import { AboutDialog } from "@/components/about-dialog"
 
+const androidEdition = process.env.NEXT_PUBLIC_ENCLAVE_ANDROID === "1"
 const desktopEdition = process.env.NEXT_PUBLIC_ENCLAVE_DESKTOP === "1"
 
 export default function HomePage() {
@@ -83,9 +84,9 @@ export default function HomePage() {
       </header>
 
       {/* Main Content */}
-      <main className="container mx-auto px-4 py-12 max-w-4xl">
+      <main className={`container mx-auto px-4 ${androidEdition ? "py-6" : "py-12"} max-w-4xl`}>
         <div className="text-center mb-8">
-          <h2 className="text-4xl font-bold mb-3 text-balance">Secure File Encryption</h2>
+          <h2 className={`${androidEdition ? "text-3xl" : "text-4xl"} font-bold mb-3 text-balance`}>Secure File Encryption</h2>
           <div className="text-muted-foreground text-lg space-y-1">
             <p>Encrypt and decrypt any file locally</p>
             <p>No application-imposed file limit. Your files and passwords never leave your device</p>
@@ -132,7 +133,7 @@ export default function HomePage() {
         </div>
 
         {/* Tab Content */}
-        <div className="bg-card border border-border rounded-lg p-8">
+        <div className={`bg-card border border-border rounded-lg ${androidEdition ? "p-4 sm:p-8" : "p-8"}`}>
           {activeTab === "encrypt" ? <EncryptionTab /> : <DecryptionTab />}
         </div>
 

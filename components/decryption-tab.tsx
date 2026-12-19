@@ -23,6 +23,7 @@ export function DecryptionTab() {
   const [pgpPassphrase, setPgpPassphrase] = useState("")
   const [isDecrypting, setIsDecrypting] = useState(false)
   const [progress, setProgress] = useState(0)
+  const [saving, setSaving] = useState(false)
   const [decryptedBlob, setDecryptedBlob] = useState<Blob | null>(null)
   const [decryptedFileName, setDecryptedFileName] = useState("")
   const [showInvalidFileError, setShowInvalidFileError] = useState(false)
@@ -66,9 +67,13 @@ export function DecryptionTab() {
     }
   }
 
-  const handleDownload = () => {
+  const handleDownload = async () => {
+    if (saving) return
     if (!decryptedBlob) return
-    downloadBlob(decryptedBlob, decryptedFileName || "decrypted-file")
+    setSaving(true)
+    try { await downloadBlob(decryptedBlob, decryptedFileName || "decrypted-file") }
+    catch (error) { alert(error instanceof Error ? error.message : "Could not save the file.") }
+    finally { setSaving(false) }
   }
 
   const handleReset = () => {
@@ -261,11 +266,11 @@ export function DecryptionTab() {
             </div>
           </div>
           <div className="flex gap-3">
-            <Button onClick={handleDownload} size="lg" className="flex-1">
+            <Button onClick={handleDownload} disabled={saving} size="lg" className="flex-1">
               <Download className="w-4 h-4 mr-2" />
-              Download Decrypted File
+              {saving ? "Saving…" : "Download Decrypted File"}
             </Button>
-            <Button onClick={handleReset} variant="outline" size="lg">
+            <Button onClick={handleReset} disabled={saving} variant="outline" size="lg">
               Decrypt Another
             </Button>
           </div>

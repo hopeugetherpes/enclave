@@ -1,3 +1,5 @@
+import { saveAndroidBlob, type AndroidSaveBridge } from "./android-save.ts"
+
 const INVALID_FILENAME_CHARACTERS = /[<>:"/\\|?*]/g
 const CONTROL_AND_BIDI_CHARACTERS = /[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g
 const WINDOWS_RESERVED_NAME = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i
@@ -44,7 +46,12 @@ export function sanitizeDownloadName(
   return name || fallback
 }
 
-export function downloadBlob(blob: Blob, fileName: string) {
+export async function downloadBlob(blob: Blob, fileName: string): Promise<boolean> {
+  if (process.env.NEXT_PUBLIC_ENCLAVE_ANDROID === "1") {
+    const bridge = (window as Window & { Capacitor?: AndroidSaveBridge }).Capacitor
+    if (!bridge) throw new Error("Android file picker is unavailable")
+    return saveAndroidBlob(bridge, blob, sanitizeDownloadName(fileName))
+  }
   const url = URL.createObjectURL(blob)
   const anchor = document.createElement("a")
   anchor.href = url
@@ -56,4 +63,5 @@ export function downloadBlob(blob: Blob, fileName: string) {
 
   // Firefox may not start the download until the current task completes.
   setTimeout(() => URL.revokeObjectURL(url), 0)
+  return true
 }

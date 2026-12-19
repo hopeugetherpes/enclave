@@ -22,6 +22,7 @@ export function EncryptionTab() {
   const [ageMode, setAgeMode] = useState<AgeMode>("key")
   const [isEncrypting, setIsEncrypting] = useState(false)
   const [progress, setProgress] = useState(0)
+  const [saving, setSaving] = useState(false)
   const [encryptedBlob, setEncryptedBlob] = useState<Blob | null>(null)
 
   const handleEncrypt = async () => {
@@ -58,10 +59,14 @@ export function EncryptionTab() {
     }
   }
 
-  const handleDownload = () => {
+  const handleDownload = async () => {
+    if (saving) return
     if (!encryptedBlob || !file) return
     const originalName = sanitizeDownloadName(file.name, "file", 220)
-    downloadBlob(encryptedBlob, `${originalName}.${encryptionMethod === "age" ? ageMode === "both" ? "age.age" : "age" : "encrypted"}`)
+    setSaving(true)
+    try { await downloadBlob(encryptedBlob, `${originalName}.${encryptionMethod === "age" ? ageMode === "both" ? "age.age" : "age" : "encrypted"}`) }
+    catch (error) { alert(error instanceof Error ? error.message : "Could not save the file.") }
+    finally { setSaving(false) }
   }
 
   const handleReset = () => {
@@ -218,11 +223,11 @@ export function EncryptionTab() {
             </div>
           </div>
           <div className="flex gap-3">
-            <Button onClick={handleDownload} size="lg" className="flex-1">
+            <Button onClick={handleDownload} disabled={saving} size="lg" className="flex-1">
               <Download className="w-4 h-4 mr-2" />
-              Download Encrypted File
+              {saving ? "Saving…" : "Download Encrypted File"}
             </Button>
-            <Button onClick={handleReset} variant="outline" size="lg">
+            <Button onClick={handleReset} disabled={saving} variant="outline" size="lg">
               Encrypt Another
             </Button>
           </div>
