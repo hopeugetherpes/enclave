@@ -18,3 +18,11 @@ desktop/build-resources/
 .desktop-build-*/
 
 desktop/dist-store/
+
+# Android generated assets and signing material
+mobile/web/
+mobile/dist/
+*.jks
+*.keystore
+*.p12
+*.pfx

@@ -15,6 +15,7 @@ export function AgeKeyInput({ value, onChange, disabled, kind }: {
   const [generating, setGenerating] = useState(false)
   const [generatedIdentity, setGeneratedIdentity] = useState("")
   const [generatedRecipient, setGeneratedRecipient] = useState("")
+  const [saving, setSaving] = useState(false)
   const [downloadStarted, setDownloadStarted] = useState(false)
   const [error, setError] = useState("")
 
@@ -73,17 +74,20 @@ export function AgeKeyInput({ value, onChange, disabled, kind }: {
         <div className="space-y-2 border rounded-lg p-3">
           <p className="text-sm font-semibold">Save your private key before encrypting.</p>
           <p className="text-xs text-muted-foreground">The private key file is unencrypted. Store it securely. Enclave cannot recover it for you.</p>
-          <Button type="button" variant="outline" disabled={disabled} onClick={() => {
-            downloadBlob(new Blob([generatedIdentity + "\n"], { type: "text/plain" }), "age-private-key.txt")
-            setDownloadStarted(true)
-          }}>Download private key</Button>
-          <Button type="button" disabled={disabled || !downloadStarted} onClick={() => {
+          <Button type="button" variant="outline" disabled={disabled || saving} onClick={async () => {
+            setSaving(true)
+            setError("")
+            try { if (await downloadBlob(new Blob([generatedIdentity + "\n"], { type: "text/plain" }), "age-private-key.txt")) setDownloadStarted(true) }
+            catch { setError("Could not save the private key.") }
+            finally { setSaving(false) }
+          }}>{saving ? "Saving…" : "Download private key"}</Button>
+          <Button type="button" disabled={disabled || saving || !downloadStarted} onClick={() => {
             onChange(generatedRecipient)
             setGeneratedIdentity("")
             setGeneratedRecipient("")
             setDownloadStarted(false)
           }}>I saved the private key — use this public key</Button>
-          <Button type="button" variant="ghost" disabled={disabled} onClick={() => {
+          <Button type="button" variant="ghost" disabled={disabled || saving} onClick={() => {
             setGeneratedIdentity("")
             setGeneratedRecipient("")
             setDownloadStarted(false)

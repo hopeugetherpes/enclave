@@ -17,7 +17,7 @@
 
 # **Secure File Encryption**
 
-Enclave is a privacy-focused encryption application for Windows, macOS, Linux and the web. Encrypt and decrypt any file type locally, without uploading your files, passwords or keys. Built with security and privacy as core principles.
+Enclave is a privacy-focused encryption application for Windows, macOS, Linux, Android and the web. Encrypt and decrypt any file type locally, without uploading your files, passwords or keys. Built with security and privacy as core principles.
 
 ## Purpose
 
@@ -96,6 +96,10 @@ Install Enclave on Windows (x64), macOS (Apple Silicon and Intel), or Linux (Deb
 Desktop installers are published separately from the web/offline HTML releases. Verify the signed SHA-256 checksums before installing. The current Windows installers are not Authenticode-signed; macOS builds are ad-hoc signed, not notarized. See [desktop documentation](docs/DESKTOP.md) for installation, checksum verification, and build instructions.
 
 The web, offline HTML and desktop editions start in dark mode. Use the lightbulb in the header to switch themes. Web browsers may remember the appearance choice locally; the desktop renderer retains it only for the current session.
+
+## Android application (beta)
+
+Enclave Android reuses the Desktop renderer and local encryption engine through Capacitor, with the native Android system file picker, dark mode by default, and no Internet or general storage permission. Signed APK builds are distributed in [GitHub Releases](https://github.com/hopeugetherpes/enclave/releases) once Android validation succeeds. See [Android installation and security documentation](docs/ANDROID.md).
 
 ## Experimental Post-Quantum Encryption (Age)
 
