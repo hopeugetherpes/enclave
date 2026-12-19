@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://github.com/hopeugetherpes/enclave/releases/download/desktop-v0.1.0-beta.2/Enclave-Desktop-0.1.0-beta.2-linux-x86_64.AppImage">Linux AppImage</a> ·
-  <a href="docs/DESKTOP.md">Installation &amp; checksum verification</a> ·
+  <a href="docs/DESKTOP.md">Installation &amp; checksum verification</a> 
 </p>
 
 # **Secure File Encryption**
