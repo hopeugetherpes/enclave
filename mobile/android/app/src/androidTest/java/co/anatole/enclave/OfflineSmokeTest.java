@@ -55,10 +55,13 @@ public class OfflineSmokeTest {
     }
     @Test public void localRendererAndPasswordRoundTrip() throws Exception {
         var context = InstrumentationRegistry.getInstrumentation().getTargetContext();
-        assertEquals(PackageManager.PERMISSION_DENIED, context.checkSelfPermission("android.permission.INTERNET"));
+        assertEquals(PackageManager.PERMISSION_GRANTED, context.checkSelfPermission("android.permission.INTERNET"));
+        assertEquals(PackageManager.PERMISSION_DENIED, context.checkSelfPermission("android.permission.REQUEST_INSTALL_PACKAGES"));
         assertEquals(PackageManager.PERMISSION_DENIED, context.checkSelfPermission("android.permission.MANAGE_EXTERNAL_STORAGE"));
         try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
             until(scenario, "document.body?.innerText.includes('Secure File Encryption') && document.querySelector('main')?.dataset.enclaveReady === 'true' && !!window.Capacitor?.Plugins?.EnclaveFiles && window.isSecureContext");
+            scenario.onActivity(activity -> assertTrue(activity.getBridge().getWebView().getSettings().getBlockNetworkLoads()));
+            assertEquals("true", js(scenario, "!!window.Capacitor?.Plugins?.EnclaveUpdates && !!document.querySelector('button[aria-label=\"Update settings\"]')"));
             assertEquals("true", js(scenario, "document.documentElement.classList.contains('dark')"));
             assertEquals("true", js(scenario, "!document.body.innerText.includes('100% Client-Side Processing')"));
             click(scenario, "Decryption");

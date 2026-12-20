@@ -22,3 +22,5 @@
 
 # Capacitor invokes custom plugin methods and result handlers by reflection.
 -keep class co.anatole.enclave.EnclaveFiles { *; }
+
+-keep class co.anatole.enclave.EnclaveUpdates { *; }

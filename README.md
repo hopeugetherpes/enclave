@@ -26,7 +26,7 @@ Enclave provides authenticated XChaCha20-Poly1305 password encryption and OpenPG
 - 🔐 **XChaCha20-Poly1305 Encryption** - Implemented with [Libsodium](https://github.com/jedisct1/libsodium)
 - 📁 **Universal File Support** - Encrypt any file type (documents, images, videos, etc.)
 - 📦 **Chunked Processing** - No application-imposed limit; practical limits depend on the browser, memory, and encryption method
-- 🌐 **Local Processing** - No file, password, or key upload; no runtime API connection in the web/offline edition. Desktop update checks are optional.
+- 🌐 **Local Processing** - No file, password, or key upload; no runtime API connection in the web/offline edition. Desktop and Android update checks are optional.
 - 🎯 **No Application Data Collection** - No analytics, account, database, or telemetry in the application
 - 📱 **Cross-Platform** - Works on any device with a modern browser
 - 🆓 **[Open Source](https://github.com/hopeugetherpes/enclave)** - Fully auditable code under [CC0](https://github.com/hopeugetherpes/enclave/blob/main/LICENSE) license
@@ -104,7 +104,7 @@ The web, offline HTML and desktop editions start in dark mode. Use the lightbulb
 
 ## Android application (beta)
 
-Enclave Android reuses the Desktop renderer and local encryption engine through Capacitor, with the native Android system file picker, dark mode by default, and no Internet or general storage permission. Signed APK builds are distributed in [GitHub Releases](https://github.com/hopeugetherpes/enclave/releases) once Android validation succeeds. See [Android installation and security documentation](docs/ANDROID.md).
+Enclave Android reuses the Desktop renderer and local encryption engine through Capacitor, with the native Android system file picker, dark mode by default, no general storage or installer permission, and a native, disableable GitHub release check. The Android WebView blocks network loads; encryption remains offline. Signed APK builds are distributed in [GitHub Releases](https://github.com/hopeugetherpes/enclave/releases) once Android validation succeeds. See [Android installation and security documentation](docs/ANDROID.md).
 
 ## F-Droid 🚫
 

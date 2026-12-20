@@ -105,14 +105,15 @@ jobs:
             grep -Eq 'Index [0-9]+ out of bounds for length [0-9]+' /tmp/enclave-lint.log
           fi
           python3 ../verify-lint.py app/build/reports/lint-results-release.xml app/build/reports/lint-results-release.txt
-      - name: Verify the release manifest contains no network or general storage access
+      - name: Verify the release manifest allows the native update check only (no general storage or APK installation permission)
         shell: bash
         run: |
           apk=mobile/android/app/build/outputs/apk/release/app-release-unsigned.apk
           test -s "$apk"
           permissions="$(apkanalyzer manifest permissions "$apk")"
           printf '%s\n' "$permissions"
-          if grep -Eq 'android.permission.(INTERNET|MANAGE_EXTERNAL_STORAGE|READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE|READ_MEDIA_[A-Z_]+|CAMERA|RECORD_AUDIO)' <<< "$permissions"; then exit 1; fi
+          grep -Fxq "android.permission.INTERNET" <<< "$permissions"
+          if grep -Eq 'android.permission.(MANAGE_EXTERNAL_STORAGE|READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE|READ_MEDIA_[A-Z_]+|CAMERA|RECORD_AUDIO|REQUEST_INSTALL_PACKAGES|INSTALL_PACKAGES)' <<< "$permissions"; then exit 1; fi
           "apkanalyzer" manifest print "$apk" > /tmp/enclave-manifest.xml
           grep -q 'android:allowBackup="false"' /tmp/enclave-manifest.xml
           grep -q 'android:usesCleartextTraffic="false"' /tmp/enclave-manifest.xml
@@ -133,7 +134,7 @@ jobs:
           adb shell settings put global animator_duration_scale 0
           adb shell svc wifi disable
           adb shell svc data disable
-      - name: Run Android WebView and native picker smoke test offline
+      - name: Run Android WebView, update selection and native picker tests offline
         working-directory: mobile/android
         run: ./gradlew --no-daemon :app:connectedDebugAndroidTest
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -230,4 +231,4 @@ jobs:
           [[ "$VERSION" == *-* ]] && flags+=(--prerelease)
           gh release create "android-v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false "${flags[@]}" \
             --title "Enclave Android $VERSION" \
-            --notes "Signed standalone Android APK built from $GITHUB_SHA. Android 8+ with current WebView. The Android app has no INTERNET or general storage permission; it uses the system file picker. Same encryption formats as Enclave Desktop and Web. Experimental beta: device memory constraints apply. Verify SHA256SUMS and the Sigstore bundle. See docs/ANDROID.md." dist/*
+            --notes "Signed standalone Android APK built from $GITHUB_SHA. Android 8+ with current WebView. The native optional update checker contacts GitHub at launch (at most once per 24 hours); the cryptographic WebView remains offline. The app has no general storage or installer permission; it uses the system file picker. Same encryption formats as Enclave Desktop and Web. Experimental beta: device memory constraints apply. Verify SHA256SUMS and the Sigstore bundle. See docs/ANDROID.md." dist/*

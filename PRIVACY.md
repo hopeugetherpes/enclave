@@ -29,6 +29,19 @@ from the Updates menu to use the desktop edition without this request. The appli
 The Microsoft Store distribution, if certified, disables Enclave’s GitHub update check and relies on Microsoft Store updates; the Store may process ordinary installation and update metadata under its own privacy policy.
 See [Desktop documentation](docs/DESKTOP.md).
 
+## Android edition: optional native update check
+
+Starting with Enclave Android beta.2, the application checks the public GitHub Releases API on launch
+(at most once every 24 hours automatically). The fixed-purpose native request sends no installed version,
+account identifiers, passwords, keys, filenames or file contents. GitHub receives ordinary connection metadata,
+including IP address and request timing. The app compares Android release versions locally, including prereleases
+that have an uploaded APK, and offers an external browser link; installation is always manual.
+Disable the startup check using the Update settings gear. The app retains the Android INTERNET permission
+even when checks are disabled, but its cryptographic WebView blocks network loads and retains its restrictive CSP
+and disabled native HTTP/cookie plugins. No general storage or installer permission, recurring background network
+job or push notification service is used. Crypto operations remain available entirely offline.
+See [Android documentation](docs/ANDROID.md).
+
 ## What encrypted files reveal
 
 - Ciphertext length reveals the approximate plaintext size.
