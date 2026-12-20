@@ -3,7 +3,7 @@
 <!-- Update Desktop and Android asset URLs independently when publishing new versions. -->
 <p align="center">
   <a href="https://github.com/hopeugetherpes/enclave/releases/download/desktop-v0.1.0-beta.2/Enclave-Desktop-0.1.0-beta.2-win-x64.exe"><img src="docs/assets/desktop-windows.svg" alt="Download Enclave for Windows x64 (.exe)" width="122" height="40"></a>
-  <a href="https://github.com/hopeugetherpes/enclave/releases/download/android-v0.1.0-beta.1/Enclave-Android-0.1.0-beta.1.apk"><img src="docs/assets/android.svg" alt="Download Enclave for Android (.apk)" width="122" height="40"></a>
+  <a href="https://github.com/hopeugetherpes/enclave/releases/download/android-v0.1.0-beta.2/Enclave-Android-0.1.0-beta.2.apk"><img src="docs/assets/android.svg" alt="Download Enclave for Android (.apk)" width="122" height="40"></a>
   <a href="https://github.com/hopeugetherpes/enclave/releases/download/desktop-v0.1.0-beta.2/Enclave-Desktop-0.1.0-beta.2-mac-arm64.dmg"><img src="docs/assets/desktop-macos-arm64.svg" alt="Download Enclave for macOS Apple Silicon (.dmg)" width="153" height="40"></a>
   <a href="https://github.com/hopeugetherpes/enclave/releases/download/desktop-v0.1.0-beta.2/Enclave-Desktop-0.1.0-beta.2-mac-x64.dmg"><img src="docs/assets/desktop-macos-intel.svg" alt="Download Enclave for macOS Intel (.dmg)" width="123" height="40"></a>
   <a href="https://github.com/hopeugetherpes/enclave/releases/download/desktop-v0.1.0-beta.2/Enclave-Desktop-0.1.0-beta.2-linux-amd64.deb"><img src="docs/assets/desktop-linux.svg" alt="Download Enclave for Linux amd64 (.deb)" width="122" height="40"></a>
