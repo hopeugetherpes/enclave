@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="123" height="40" viewBox="0 0 123 40" role="img" aria-label="Microsoft Store">
+  <title>Microsoft Store</title>
+  <rect x=".5" y=".5" width="122" height="39" rx="8" fill="#17212c" stroke="#435467"/>
+  <g transform="translate(11 10) scale(.83)" fill="none" stroke="#59bdff" stroke-width="1.7" stroke-linejoin="round"><path d="M3 7h18l1 16H2zM8 7V5a4 4 0 0 1 8 0v2"/><path fill="#59bdff" stroke="none" d="M7 11h4v4H7zM13 11h4v4h-4zM7 17h4v4H7zM13 17h4v4h-4z"/></g>
+  <text x="40" y="16" fill="#f3f5f7" font-size="12" font-weight="600" font-family="Arial, Helvetica, sans-serif">Microsoft</text>
+  <text x="40" y="29" fill="#c0d0e0" font-size="9" font-family="Arial, Helvetica, sans-serif">Store</text>
+</svg>
