@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { Shield, Lock, Key, Info, Mail, Lightbulb } from "lucide-react"
+import { Shield, Lock, Key, Info, Mail, Lightbulb, Settings } from "lucide-react"
 import { EncryptionTab } from "@/components/encryption-tab"
 import { DecryptionTab } from "@/components/decryption-tab"
 import { AboutDialog } from "@/components/about-dialog"
@@ -55,6 +55,21 @@ export default function HomePage() {
             </div>
           </div>
           <div className="flex items-center gap-3">
+            {androidEdition && (
+              <button
+                type="button"
+                disabled={!rendererReady}
+                onClick={() => {
+                  const bridge = (window as Window & { Capacitor?: { Plugins?: { EnclaveUpdates?: { openSettings(): Promise<void> } } } }).Capacitor
+                  void bridge?.Plugins?.EnclaveUpdates?.openSettings().catch(() => window.alert("Update settings unavailable."))
+                }}
+                className="inline-flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                aria-label="Update settings"
+                title="Update settings"
+              >
+                <Settings className="h-5 w-5" aria-hidden="true" />
+              </button>
+            )}
             <button
               type="button"
               onClick={toggleTheme}
