@@ -106,19 +106,6 @@ The web, offline HTML and desktop editions start in dark mode. Use the lightbulb
 
 Enclave Android reuses the Desktop renderer and local encryption engine through Capacitor, with the native Android system file picker, dark mode by default, no general storage or installer permission, and a native, disableable GitHub release check. The Android WebView blocks network loads; encryption remains offline. Signed APK builds are distributed in [GitHub Releases](https://github.com/hopeugetherpes/enclave/releases) once Android validation succeeds. See [Android installation and security documentation](docs/ANDROID.md).
 
-## F-Droid 🚫
-
-After careful consideration, we have decided not to publish Enclave on F-Droid.
-While we obviously fully support open-source distribution and reproducible builds,
-
-**F-Droid’s ecosystem has become unnecessarily rigid and hostile toward independent developers.**
-
-Beyond their **drastic, all-or-nothing technical restrictions**, their submission pipeline feels 
-**deliberately designed to create as much friction as possible—forcing maintainers of projects hosted on GitHub to jump through endless hoops on GitLab just to manage metadata and fight with fragile build scripts.**
-
-Our time is much better spent actually building and securing Enclave than wrestling with F-Droid's bureaucracy :)
-
-You can always grab the official releases (including the [APK](https://github.com/hopeugetherpes/enclave/releases)) directly from our GitHub repository.
 
 ## Post-Quantum Encryption (Age)
 
