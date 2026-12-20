@@ -38,9 +38,14 @@ function isLocalBlob(url) {
 }
 function htmlPolicy(html) {
   const match = html.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/i);
-  if (!match || !match[1].includes("connect-src 'none'") || /'unsafe-eval'|script-src[^;]*'unsafe-inline'/.test(match[1])) {
+  if (!match) throw new Error('Desktop renderer must have a hash-based, network-denying policy');
+  // Decode the four entities emitted by harden-web.mjs in one pass, so a
+  // literal entity such as &amp;quot; cannot be decoded a second time.
+  const entities = { '&amp;': '&', '&quot;': '"', '&lt;': '<', '&gt;': '>' };
+  const policy = match[1].replace(/&(?:amp|quot|lt|gt);/g, entity => entities[entity]);
+  if (!policy.includes("connect-src 'none'") || /'unsafe-eval'|script-src[^;]*'unsafe-inline'/.test(policy)) {
     throw new Error('Desktop renderer must have a hash-based, network-denying policy');
   }
-  return `${match[1].replaceAll('&amp;', '&').replaceAll('&quot;', '"')}; frame-ancestors 'none'`;
+  return `${policy}; frame-ancestors 'none'`;
 }
 module.exports = { APP_URL, MIME_TYPES, isAllowedExternal, resourceKey, isLocalBlob, htmlPolicy };

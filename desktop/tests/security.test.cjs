@@ -17,10 +17,28 @@ test('only local app blobs allowed for user downloads', () => {
 });
 test('desktop contains a strict CSP and denies frames', () => {
   const good = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'sha256-abc'; style-src 'self' 'unsafe-inline'"/>`;
-  assert.ok(htmlPolicy(good).endsWith("frame-ancestors 'none'"));
+  assert.equal(htmlPolicy(good), "default-src 'none'; connect-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'sha256-abc'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'");
+  assert.throws(() => htmlPolicy('<html></html>'));
   assert.throws(() => htmlPolicy(good.replace("connect-src 'none'", 'connect-src *')));
   assert.throws(() => htmlPolicy(good.replace("'wasm-unsafe-eval'", "'unsafe-eval'")));
   assert.throws(() => htmlPolicy(good.replace("'wasm-unsafe-eval'", "'unsafe-inline'")));
+});
+
+// Synthetic directive used solely to exercise the attribute decoder.
+test('CSP attribute entities are decoded exactly once', () => {
+  const base = "default-src 'none'; connect-src 'none'; script-src 'self'";
+  const cases = [
+    ['&amp;quot;', '&quot;'],
+    ['&amp;&quot;&lt;&gt;', '&"<>'],
+    ['&amp;amp;', '&amp;'],
+    ['&amp;lt;&amp;gt;', '&lt;&gt;'],
+    ['&amp;amp;quot;', '&amp;quot;'],
+    ['&unknown; &amp', '&unknown; &amp'],
+  ];
+  for (const [encoded, expected] of cases) {
+    const html = `<meta http-equiv="Content-Security-Policy" content="${base}; x-test ${encoded}"/>`;
+    assert.equal(htmlPolicy(html), `${base}; x-test ${expected}; frame-ancestors 'none'`, encoded);
+  }
 });
 
 const { newerDesktopRelease } = require('../update.cjs');
