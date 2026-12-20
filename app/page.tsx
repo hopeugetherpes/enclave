@@ -161,7 +161,7 @@ export default function HomePage() {
         <div className="mt-12 text-center text-sm text-muted-foreground">
           {!desktopEdition && !androidEdition && (
           <nav aria-label="Download Enclave apps" data-platform-downloads className="mb-4 flex items-center justify-center gap-3 text-black dark:text-white">
-            <a href="https://github.com/hopeugetherpes/enclave/releases/download/desktop-v0.1.0-beta.3/Enclave-Desktop-0.1.0-beta.3-win-x64.exe" aria-label="Download Enclave for Windows (x64)" title="Download Enclave for Windows (x64)" target="_blank" rel="noopener noreferrer" className="inline-flex h-10 w-10 items-center justify-center rounded-md hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2">
+            <a href="https://apps.microsoft.com/detail/9plvd6lbx2hk" aria-label="Get Enclave on the Microsoft Store" title="Get Enclave on the Microsoft Store" target="_blank" rel="noopener noreferrer" className="inline-flex h-10 w-10 items-center justify-center rounded-md hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M1 1h10v10H1zM13 1h10v10H13zM1 13h10v10H1zM13 13h10v10H13z"/></svg>
             </a>
             <a href="https://github.com/hopeugetherpes/enclave/releases/download/android-v0.1.0-beta.2/Enclave-Android-0.1.0-beta.2.apk" aria-label="Download Enclave for Android (APK)" title="Download Enclave for Android (APK)" target="_blank" rel="noopener noreferrer" className="inline-flex h-10 w-10 items-center justify-center rounded-md hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2">
