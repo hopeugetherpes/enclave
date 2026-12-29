@@ -1,33 +1,30 @@
 {
   "name": "@noble/ciphers",
-  "version": "2.1.1",
+  "version": "2.5.0",
   "description": "Audited & minimal JS implementation of Salsa20, ChaCha and AES",
   "files": [
     "src",
     "*.js",
-    "*.js.map",
-    "*.d.ts",
-    "*.d.ts.map"
+    "*.d.ts"
   ],
   "devDependencies": {
-    "@paulmillr/jsbt": "0.4.5",
-    "@scure/base": "2.0.0",
-    "@types/node": "24.2.1",
-    "fast-check": "4.2.0",
-    "prettier": "3.6.2",
-    "typescript": "5.9.2"
+    "@paulmillr/jsbt": "0.7.3",
+    "bismar": "0.1.9",
+    "@scure/base": "2.4.0",
+    "@types/node": "26.3.0",
+    "prettier": "3.9.6",
+    "typescript": "7.0.2"
   },
   "scripts": {
-    "bench": "node test/benchmark/noble.ts",
-    "bench:compare": "cd test/benchmark; npm install; node compare.ts",
+    "benchmark": "node benchmark/ciphers.ts",
+    "benchmark:thirdparty": "cd benchmark/thirdparty; npm ci; node index.ts",
+    "benchmark:size": "bismar -bsm",
     "build": "tsc",
-    "build:release": "npx --no @paulmillr/jsbt esbuild test/build",
-    "build:clean": "rm *.{js,js.map,d.ts,d.ts.map} 2> /dev/null",
+    "check": "jsbt-check",
+    "build:clean": "rm *.{js,d.ts} 2> /dev/null",
     "format": "prettier --write 'src/**/*.{js,ts}' 'test/**/*.{js,ts,mjs}'",
-    "test": "node --experimental-strip-types --no-warnings test/index.ts",
+    "test": "node test/index.ts",
     "test:bun": "bun test/index.ts",
-    "test:deno": "deno --allow-env --allow-read test/index.ts",
-    "test:node20": "cd test; npx tsc; node compiled/test/index.js",
     "test:slow": "node test/crosstest.test.ts slow"
   },
   "exports": {
