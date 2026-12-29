@@ -142,6 +142,10 @@ jobs:
           test "$(uname -m)" = x86_64
           node -e 'const p=require("./package.json"); for (const k of ["dependencies","optionalDependencies"]) if (Object.keys(p[k] || {}).length) throw Error("Review native dependencies before cross-packaging ARM64")'
       - name: Package for target OS
+        env:
+          # PRs need the same ad-hoc macOS signature as main. The configured
+          # identity is "-", discovery is disabled, and no credentials are used.
+          CSC_FOR_PULL_REQUEST: ${{ runner.os == 'macOS' && 'true' || 'false' }}
         run: npm run package -- ${{ matrix.flags }}
       - name: Verify native architecture of packaged macOS application and helpers
         if: runner.os == 'macOS'
