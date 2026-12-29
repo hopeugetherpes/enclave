@@ -1,44 +1,43 @@
 {
   "name": "@noble/curves",
-  "version": "2.0.1",
+  "version": "2.5.2",
   "description": "Audited & minimal JS implementation of elliptic curve cryptography",
   "files": [
     "*.js",
-    "*.js.map",
     "*.d.ts",
-    "*.d.ts.map",
     "abstract",
     "src"
   ],
   "dependencies": {
-    "@noble/hashes": "2.0.1"
+    "@noble/hashes": "2.5.1"
   },
   "devDependencies": {
-    "@paulmillr/jsbt": "0.4.4",
-    "@types/node": "24.2.1",
-    "fast-check": "4.2.0",
-    "prettier": "3.6.2",
-    "typescript": "5.9.2"
+    "@paulmillr/jsbt": "0.7.3",
+    "bismar": "0.1.9",
+    "@types/node": "26.2.0",
+    "prettier": "3.9.6",
+    "typescript": "7.1.2"
   },
   "scripts": {
-    "bench": "cd test/benchmark; node secp256k1.ts; node curves.ts; node utils.ts; node bls.ts",
-    "bench:install": "cd test/benchmark; npm install; npm install ../.. --install-links",
+    "benchmark": "node benchmark/main.ts",
+    "benchmark:ct": "node benchmark/ct.ts",
     "build": "tsc",
-    "build:release": "npx --no @paulmillr/jsbt esbuild test/build",
-    "build:clean": "rm {.,abstract}/*.{js,d.ts,d.ts.map,js.map} 2> /dev/null",
+    "build:clean": "rm {.,abstract}/*.{js,d.ts} 2> /dev/null",
+    "check": "jsbt-check",
     "format": "prettier --write 'src/**/*.{js,ts}' 'test/*.{js,ts}'",
-    "test": "node --experimental-strip-types --disable-warning=ExperimentalWarning test/index.ts",
-    "test:bun": "bun test/index.ts",
+    "test": "node --no-warnings test/index.ts",
+    "test:slow": "node test/slow-curves.test.ts",
     "test:deno": "deno --allow-env --allow-read test/index.ts",
-    "test:node20": "cd test; npx tsc; node compiled/test/index.js",
-    "test:coverage": "npm install --no-save c8@10.1.2 && npx c8 npm test"
+    "test:bun": "bun test/index.ts"
   },
   "exports": {
     ".": "./index.js",
     "./abstract/bls.js": "./abstract/bls.js",
     "./abstract/curve.js": "./abstract/curve.js",
+    "./abstract/der.js": "./abstract/der.js",
     "./abstract/edwards.js": "./abstract/edwards.js",
     "./abstract/fft.js": "./abstract/fft.js",
+    "./abstract/frost.js": "./abstract/frost.js",
     "./abstract/hash-to-curve.js": "./abstract/hash-to-curve.js",
     "./abstract/modular.js": "./abstract/modular.js",
     "./abstract/montgomery.js": "./abstract/montgomery.js",

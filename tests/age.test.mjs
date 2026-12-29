@@ -91,3 +91,16 @@ test("nested native age requires BOTH file password and hybrid private key", asy
   assert.equal(await result.blob.text(), await input.text())
   assert.equal(result.fileName, input.name)
 })
+
+test("Enclave v3.3.1 files remain decryptable after the Typage upgrade", async () => {
+  const { decryptAgePasswordFile, decryptAgeDualFile } = await import("../lib/age.ts")
+  const identity = (await fixture("v3.3.1-identity.txt")).toString()
+  const password = "synthetic regression password, not a real secret"
+  const expected = await fixture("v3.3.1-plaintext.txt")
+  const results = [
+    await decryptAgeFile(asAgeFile(await fixture("v3.3.1-hybrid.age")), identity),
+    await decryptAgePasswordFile(asAgeFile(await fixture("v3.3.1-password.age")), password),
+    await decryptAgeDualFile(new File([await fixture("v3.3.1-dual.age")], "payload.bin.age.age"), identity, password),
+  ]
+  for (const result of results) assert.deepEqual(Buffer.from(await result.blob.arrayBuffer()), expected)
+})

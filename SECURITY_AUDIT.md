@@ -144,3 +144,9 @@ Additional references cited by the supplementary report: [RFC 9106 (Argon2)](htt
 6. Maintain private reporting as described in [SECURITY.md](SECURITY.md) and review security after dependency, toolchain, browser or hosting changes.
 
 **Conclusion:** the architecture and tested application paths support local authenticated encryption; the review identifies known limitations and defense-in-depth recommendations, without implementing patches. This is not an unlimited assurance claim. No automated scan, AI review, or successful test suite can establish immunity to all cryptographic or browser attacks.
+
+## Maintenance addendum — 2026-12-29 (browser-age runtime)
+
+The historical review above refers to v3.1.1; its evidence is not retroactively attributed to this upgrade. The browser engine now uses Typage 0.4.0 (commit `407bc3a200dba32600ae1d3f0efd8aa171b37c41`), Noble Post-Quantum 0.8.1, curves 2.5.2, hashes 2.5.1, ciphers 2.5.0 and scure/base 2.5.1. The Noble patch is within Typage's declared range and uses its exact compatible curves and hashes dependencies. The source subset is from the upstream tag and registry tarballs verified against their published SHA-512 integrity values. Engine SHA-256: `bca7f4b66376e19bf0972d33e1ee4a02d9ed1c35def08aad36f05680540fb7df`. The pinned esbuild 0.27.2 rebuild reproduced the engine byte-for-byte.
+
+The existing encryption modes and file formats are unchanged. Synthetic regression checks exercised old-to-new and new-to-old hybrid, passphrase and nested envelopes. The existing official Age CLI fixture and old Enclave fixtures are included in regression tests. This is a maintenance review, not an independent security audit; the experimental designation and previous limitations still apply.

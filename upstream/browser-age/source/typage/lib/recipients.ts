@@ -3,7 +3,7 @@ import { hkdf, extract, expand } from "@noble/hashes/hkdf.js"
 import { sha256 } from "@noble/hashes/sha2.js"
 import { scrypt } from "@noble/hashes/scrypt.js"
 import { chacha20poly1305 } from "@noble/ciphers/chacha.js"
-import { MLKEM768P256, MLKEM768X25519 } from "@noble/post-quantum/hybrid.js"
+import { ml_kem768_p256, ml_kem768_x25519 } from "@noble/post-quantum/hybrid.js"
 import { p256 } from "@noble/curves/nist.js"
 import { randomBytes } from "@noble/hashes/utils.js"
 import { base64nopad } from "@scure/base"
@@ -14,20 +14,23 @@ import { type Identity, type Recipient } from "./index.js"
 /**
  * Generate a new native age identity.
  *
- * Currently, this returns an X25519 identity. In the future, this may return a
- * post-quantum hybrid identity like {@link generateHybridIdentity}. To
- * explicitly generate an X25519 identity, use {@link generateX25519Identity}.
+ * Currently, this returns a post-quantum hybrid identity, like
+ * {@link generateHybridIdentity}. To generate a legacy X25519 identity, use
+ * {@link generateX25519Identity}.
  *
  * @returns A promise that resolves to the new identity, a string starting with
- * `AGE-SECRET-KEY-1...`. Use {@link identityToRecipient} to produce the
+ * `AGE-SECRET-KEY-PQ-1...`. Use {@link identityToRecipient} to produce the
  * corresponding recipient.
  */
 export function generateIdentity(): Promise<string> {
-    return generateX25519Identity()
+    return generateHybridIdentity()
 }
 
 /**
  * Generate a new X25519 native age identity.
+ *
+ * @deprecated X25519 keys are not post-quantum. Use {@link generateIdentity}.
+ * See {@link https://age-encryption.org/pq-warning} for more details.
  *
  * @returns A promise that resolves to the new identity, a string starting with
  * `AGE-SECRET-KEY-1...`. Use {@link identityToRecipient} to produce the
@@ -71,14 +74,14 @@ export async function identityToRecipient(identity: string | CryptoKey): Promise
     if (isCryptoKey(identity)) {
         scalar = identity
     } else if (identity.startsWith("AGE-SECRET-KEY-PQ-1")) {
-        const res = bech32.decodeToBytes(identity)
+        const res = decodeBech32(identity)
         if (res.prefix.toUpperCase() !== "AGE-SECRET-KEY-PQ-" ||
             res.bytes.length !== 32) { throw Error("invalid identity") }
-        const recipient = MLKEM768X25519.getPublicKey(res.bytes)
+        const recipient = ml_kem768_x25519.getPublicKey(res.bytes)
         // Use encode directly to disable the 90 character bech32 limit.
         return bech32.encode("age1pq", bech32.toWords(recipient), false)
     } else {
-        const res = bech32.decodeToBytes(identity)
+        const res = decodeBech32(identity)
         if (!identity.startsWith("AGE-SECRET-KEY-1") ||
             res.prefix.toUpperCase() !== "AGE-SECRET-KEY-" ||
             res.bytes.length !== 32) { throw Error("invalid identity") }
@@ -92,8 +95,7 @@ export class HybridRecipient implements Recipient {
     private recipient: Uint8Array
 
     constructor(s: string) {
-        const { prefix, words } = bech32.decode(s as `${string}1${string}`, false)
-        const bytes = bech32.fromWords(words)
+        const { prefix, bytes } = decodeBech32(s)
         if (!s.startsWith("age1pq1") ||
             prefix.toLowerCase() !== "age1pq" ||
             bytes.length !== 1216) { throw Error("invalid recipient") }
@@ -101,7 +103,7 @@ export class HybridRecipient implements Recipient {
     }
 
     wrapFileKey(fileKey: Uint8Array): Stanza[] {
-        const { cipherText: encapsulatedKey, sharedSecret } = MLKEM768X25519.encapsulate(this.recipient)
+        const { cipherText: encapsulatedKey, sharedSecret } = ml_kem768_x25519.encapsulate(this.recipient)
         const label = new TextEncoder().encode("age-encryption.org/mlkem768x25519")
         const { key, nonce } = hpkeContext(hpkeMLKEM768X25519, sharedSecret, label)
         const ciphertext = chacha20poly1305(key, nonce).encrypt(fileKey)
@@ -113,7 +115,7 @@ export class HybridIdentity implements Identity {
     private identity: Uint8Array
 
     constructor(s: string) {
-        const res = bech32.decodeToBytes(s)
+        const res = decodeBech32(s)
         if (!s.startsWith("AGE-SECRET-KEY-PQ-1") ||
             res.prefix.toUpperCase() !== "AGE-SECRET-KEY-PQ-" ||
             res.bytes.length !== 32) { throw Error("invalid identity") }
@@ -136,7 +138,7 @@ export class HybridIdentity implements Identity {
                 throw Error("invalid mlkem768x25519 stanza")
             }
 
-            const sharedSecret = MLKEM768X25519.decapsulate(share, this.identity)
+            const sharedSecret = ml_kem768_x25519.decapsulate(share, this.identity)
             const label = new TextEncoder().encode("age-encryption.org/mlkem768x25519")
             const { key, nonce } = hpkeContext(hpkeMLKEM768X25519, sharedSecret, label)
             try {
@@ -153,7 +155,7 @@ const hpkeMLKEM768X25519 = 0x647a
 const hpkeMLKEM768P256 = 0x0050
 const hpkeDHKEMP256 = 0x0010
 
-function hpkeContext(kemID: number, sharedSecret: Uint8Array, info: Uint8Array): { key: Uint8Array; nonce: Uint8Array } {
+export function hpkeContext(kemID: number, sharedSecret: Uint8Array, info: Uint8Array): { key: Uint8Array; nonce: Uint8Array } {
     const suiteID = hpkeSuiteID(kemID)
     const pskIDHash = hpkeLabeledExtract(suiteID, undefined, "psk_id_hash", new Uint8Array(0))
     const infoHash = hpkeLabeledExtract(suiteID, undefined, "info_hash", info)
@@ -181,7 +183,7 @@ function hpkeSuiteID(kemID: number): Uint8Array {
     return suiteID
 }
 
-function hpkeLabeledExtract(suiteID: Uint8Array, salt: Uint8Array | undefined, label: string, ikm: Uint8Array): Uint8Array {
+export function hpkeLabeledExtract(suiteID: Uint8Array, salt: Uint8Array | undefined, label: string, ikm: Uint8Array): Uint8Array {
     const labeledIKM = new Uint8Array(7 + suiteID.length + label.length + ikm.length)
     let offset = 0
     labeledIKM.set(new TextEncoder().encode("HPKE-v1"), offset)
@@ -194,7 +196,7 @@ function hpkeLabeledExtract(suiteID: Uint8Array, salt: Uint8Array | undefined, l
     return extract(sha256, labeledIKM, salt)
 }
 
-function hpkeLabeledExpand(suiteID: Uint8Array, prk: Uint8Array, label: string, info: Uint8Array, length: number): Uint8Array {
+export function hpkeLabeledExpand(suiteID: Uint8Array, prk: Uint8Array, label: string, info: Uint8Array, length: number): Uint8Array {
     const labeledInfo = new Uint8Array(2 + 7 + suiteID.length + label.length + info.length)
     let offset = 0
     labeledInfo[offset] = (length >> 8) & 0xff
@@ -229,11 +231,21 @@ function hpkeDHKEMP256Encapsulate(recipient: Uint8Array): { encapsulatedKey: Uin
     return { encapsulatedKey, sharedSecret }
 }
 
+// Computes the 4-byte tag for p256tagv2 and mlkem768p256tagv2 stanzas over the
+// raw Bech32 recipient bytes.
+export function tagV2(label: Uint8Array, encapsulatedKey: Uint8Array, recipient: Uint8Array): Uint8Array {
+    const recipientHash = sha256(recipient)
+    const ikm = new Uint8Array(encapsulatedKey.length + recipientHash.length)
+    ikm.set(encapsulatedKey, 0)
+    ikm.set(recipientHash, encapsulatedKey.length)
+    return extract(sha256, ikm, label).subarray(0, 4)
+}
+
 export class TagRecipient implements Recipient {
     private recipient: Uint8Array
 
     constructor(s: string) {
-        const res = bech32.decodeToBytes(s)
+        const res = decodeBech32(s)
         if (!s.startsWith("age1tag1") ||
             res.prefix.toLowerCase() !== "age1tag" ||
             res.bytes.length !== 33) { throw Error("invalid recipient") }
@@ -242,17 +254,11 @@ export class TagRecipient implements Recipient {
 
     wrapFileKey(fileKey: Uint8Array): Stanza[] {
         const { encapsulatedKey, sharedSecret } = hpkeDHKEMP256Encapsulate(this.recipient)
-        const label = new TextEncoder().encode("age-encryption.org/p256tag")
-        const tag = (() => {
-            const recipientHash = sha256(this.recipient).subarray(0, 4)
-            const ikm = new Uint8Array(encapsulatedKey.length + recipientHash.length)
-            ikm.set(encapsulatedKey, 0)
-            ikm.set(recipientHash, encapsulatedKey.length)
-            return extract(sha256, ikm, label).subarray(0, 4)
-        })()
+        const label = new TextEncoder().encode("age-encryption.org/p256tagv2")
+        const tag = tagV2(label, encapsulatedKey, this.recipient)
         const { key, nonce } = hpkeContext(hpkeDHKEMP256, sharedSecret, label)
         const ciphertext = chacha20poly1305(key, nonce).encrypt(fileKey)
-        return [new Stanza(["p256tag", base64nopad.encode(tag), base64nopad.encode(encapsulatedKey)], ciphertext)]
+        return [new Stanza(["p256tagv2", base64nopad.encode(tag), base64nopad.encode(encapsulatedKey)], ciphertext)]
     }
 }
 
@@ -260,8 +266,7 @@ export class HybridTagRecipient implements Recipient {
     private recipient: Uint8Array
 
     constructor(s: string) {
-        const { prefix, words } = bech32.decode(s as `${string}1${string}`, false)
-        const bytes = bech32.fromWords(words)
+        const { prefix, bytes } = decodeBech32(s)
         if (!s.startsWith("age1tagpq1") ||
             prefix.toLowerCase() !== "age1tagpq" ||
             bytes.length !== 1249) { throw Error("invalid recipient") }
@@ -269,18 +274,12 @@ export class HybridTagRecipient implements Recipient {
     }
 
     wrapFileKey(fileKey: Uint8Array): Stanza[] {
-        const { cipherText: encapsulatedKey, sharedSecret } = MLKEM768P256.encapsulate(this.recipient)
-        const label = new TextEncoder().encode("age-encryption.org/mlkem768p256tag")
-        const tag = (() => {
-            const recipientHash = sha256(this.recipient.subarray(1184)).subarray(0, 4)
-            const ikm = new Uint8Array(encapsulatedKey.length + recipientHash.length)
-            ikm.set(encapsulatedKey, 0)
-            ikm.set(recipientHash, encapsulatedKey.length)
-            return extract(sha256, ikm, label).subarray(0, 4)
-        })()
+        const { cipherText: encapsulatedKey, sharedSecret } = ml_kem768_p256.encapsulate(this.recipient)
+        const label = new TextEncoder().encode("age-encryption.org/mlkem768p256tagv2")
+        const tag = tagV2(label, encapsulatedKey, this.recipient)
         const { key, nonce } = hpkeContext(hpkeMLKEM768P256, sharedSecret, label)
         const ciphertext = chacha20poly1305(key, nonce).encrypt(fileKey)
-        return [new Stanza(["mlkem768p256tag", base64nopad.encode(tag), base64nopad.encode(encapsulatedKey)], ciphertext)]
+        return [new Stanza(["mlkem768p256tagv2", base64nopad.encode(tag), base64nopad.encode(encapsulatedKey)], ciphertext)]
     }
 }
 
@@ -288,7 +287,7 @@ export class X25519Recipient implements Recipient {
     private recipient: Uint8Array
 
     constructor(s: string) {
-        const res = bech32.decodeToBytes(s)
+        const res = decodeBech32(s)
         if (!s.startsWith("age1") ||
             res.prefix.toLowerCase() !== "age" ||
             res.bytes.length !== 32) { throw Error("invalid recipient") }
@@ -320,7 +319,7 @@ export class X25519Identity implements Identity {
             this.recipient = x25519.scalarMultBase(s)
             return
         }
-        const res = bech32.decodeToBytes(s)
+        const res = decodeBech32(s)
         if (!s.startsWith("AGE-SECRET-KEY-1") ||
             res.prefix.toUpperCase() !== "AGE-SECRET-KEY-" ||
             res.bytes.length !== 32) { throw Error("invalid identity") }
@@ -436,6 +435,22 @@ export function decryptFileKey(body: Uint8Array, key: Uint8Array): Uint8Array | 
         return chacha20poly1305(key, nonce).decrypt(body)
     } catch {
         return null
+    }
+}
+
+export function decodeBech32(s: string): { prefix: string, bytes: Uint8Array } {
+    // Reject non-ASCII before decoding: @scure/base uses toLowerCase/toUpperCase,
+    // which folds characters like U+212A (Kelvin sign) into valid Bech32 letters.
+    if (!/^[\x21-\x7e]+$/.test(s)) {
+        throw Error("invalid Bech32 string")
+    }
+    try {
+        // Pass false to disable the 90-character Bech32 length limit.
+        const { prefix, words } = bech32.decode(s as `${string}1${string}`, false)
+        return { prefix, bytes: bech32.fromWords(words) }
+    } catch {
+        // Avoid leaking malformed private keys from @scure/base error messages.
+        throw Error("invalid Bech32 string")
     }
 }
 

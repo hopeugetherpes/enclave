@@ -34,10 +34,12 @@ OPRF allows to interactively create an `Output = PRF(Input, serverSecretKey)`:
 ## Modes
 
 - OPRF: simple mode, client doesn't need to know server public key
-- VOPRF: verifable mode, allows client to verify that server used secret key corresponding to known public key
+- VOPRF: verifiable mode. It lets the client verify that the server used the
+  secret key corresponding to a known public key
 - POPRF: partially oblivious mode, VOPRF + domain separation
 
-There is also non-interactive mode (Evaluate) that supports creating Output in non-interactive mode with knowledge of secret key.
+There is also non-interactive mode (Evaluate), which creates Output
+non-interactively with knowledge of the secret key.
 
 Flow:
 - (once) Server generates secret and public keys, distributes public keys to clients
@@ -49,33 +51,66 @@ Flow:
  * @module
  */
 /*! noble-curves - MIT License (c) 2022 Paul Miller (paulmillr.com) */
-import { abytes, asciiToBytes, bytesToNumberBE, bytesToNumberLE, concatBytes, numberToBytesBE, randomBytes, validateObject, } from "../utils.js";
-import { pippenger } from "./curve.js";
-import { _DST_scalar } from "./hash-to-curve.js";
-import { getMinHashLength, mapHashToField } from "./modular.js";
+import { abytes, asciiToBytes, bytesToNumberBE, bytesToNumberLE, concatBytes, copyBytes, numberToBytesBE, randomBytes, _getOwnOption, validateObject, } from '../utils.js';
+import { mulAddUnsafe, validatePointCons } from './curve.js';
+import { _DST_scalar } from './hash-to-curve.js';
+import { getMinHashLength, invertCt, mapHashToField } from './modular.js';
+const _DST_scalarBytes = /* @__PURE__ */ asciiToBytes(_DST_scalar);
 // welcome to generic hell
-export function createORPF(opts) {
+/**
+ * @param opts - OPRF ciphersuite options. See {@link OPRFOpts}.
+ * @returns OPRF helper namespace.
+ * @example
+ * Instantiate an OPRF suite from curve-specific hashing hooks.
+ *
+ * ```ts
+ * import { createOPRF } from '@noble/curves/abstract/oprf.js';
+ * import { p256, p256_hasher } from '@noble/curves/nist.js';
+ * import { sha256 } from '@noble/hashes/sha2.js';
+ * const oprf = createOPRF({
+ *   name: 'P256-SHA256',
+ *   Point: p256.Point,
+ *   hash: sha256,
+ *   hashToGroup: p256_hasher.hashToCurve,
+ *   hashToScalar: p256_hasher.hashToScalar,
+ * });
+ * const keys = oprf.oprf.generateKeyPair();
+ * ```
+ */
+export function createOPRF(opts) {
     validateObject(opts, {
         name: 'string',
         hash: 'function',
         hashToScalar: 'function',
         hashToGroup: 'function',
     });
-    // TODO
-    // Point: 'point',
-    const { name, Point, hash } = opts;
+    // Cheap constructor-surface sanity check only: this verifies the generic static hooks/fields that
+    // OPRF consumes, but it does not certify point semantics like BASE/ZERO correctness.
+    const Point = _getOwnOption(opts, 'Point');
+    validatePointCons(Point);
+    const { name, hash, hashToGroup: hashToGroupHook, hashToScalar } = opts;
     const { Fn } = Point;
-    const hashToGroup = (msg, ctx) => opts.hashToGroup(msg, {
+    // POPRF's server scalar and each client's blinding scalar are secret. Invert them
+    // using a public exponent to avoid the input-dependent Euclidean loop.
+    const invertSecret = (value) => invertCt(value, Fn.ORDER);
+    const hashToGroup = (msg, ctx) => hashToGroupHook(msg, {
         DST: concatBytes(asciiToBytes('HashToGroup-'), ctx),
     });
-    const hashToScalarPrefixed = (msg, ctx) => opts.hashToScalar(msg, { DST: concatBytes(_DST_scalar, ctx) });
+    const hashToScalarPrefixed = (msg, ctx) => hashToScalar(msg, { DST: concatBytes(_DST_scalarBytes, ctx) });
     const randomScalar = (rng = randomBytes) => {
+        if (typeof rng !== 'function')
+            throw new TypeError('"rng" expected function, got type=' + typeof rng);
+        // RFC 9497 §2.1 defines RandomScalar as nonzero; blind inversion and generated public keys
+        // both rely on keeping this helper in the `1..n-1` range.
         const t = mapHashToField(rng(getMinHashLength(Fn.ORDER)), Fn.ORDER, Fn.isLE);
         // We cannot use Fn.fromBytes here, because field
         // can have different number of bytes (like ed448)
         return Fn.isLE ? bytesToNumberLE(t) : bytesToNumberBE(t);
     };
-    const msm = (points, scalars) => pippenger(Point, points, scalars);
+    // Every MSM input in this module is public (hash-derived transcript weights, wire-decoded
+    // points, proof scalars), so the vartime shared-doubling-chain walk is safe. It is also
+    // 1.6-2.5x faster than pippenger() for all realistic batch sizes (measured up to L=2048).
+    const msm = (points, scalars) => mulAddUnsafe(Point, points, scalars);
     const getCtx = (mode) => concatBytes(asciiToBytes('OPRFV1-'), new Uint8Array([mode]), asciiToBytes('-' + name));
     const ctxOPRF = getCtx(0x00);
     const ctxVOPRF = getCtx(0x01);
@@ -95,6 +130,14 @@ export function createORPF(opts) {
         // No wipe here, since will modify actual bytes
         return concatBytes(...res);
     }
+    const inputBytes = (title, bytes) => {
+        abytes(bytes, undefined, title);
+        // RFC 9497 §1.2 limits PrivateInput/PublicInput to 2^16 - 1 bytes because these values are
+        // length-prefixed with two bytes before use throughout the protocol.
+        if (bytes.length > 0xffff)
+            throw new Error(`"${title}" expected Uint8Array of length <= 65535, got length=${bytes.length}`);
+        return bytes;
+    };
     const hashInput = (...bytes) => hash(encode(...bytes, 'Finalize'));
     function getTranscripts(B, C, D, ctx) {
         const Bm = B.toBytes();
@@ -117,6 +160,8 @@ export function createORPF(opts) {
     function computeCompositesFast(k, B, C, D, ctx) {
         const T = getTranscripts(B, C, D, ctx);
         const M = msm(C, T);
+        // RFC 9497 §2.2.1 ComputeCompositesFast derives weights from both C and D in getTranscripts(),
+        // then uses the server shortcut Z = k * M instead of a second MSM over D.
         const Z = M.multiply(k);
         return { M, Z };
     }
@@ -137,8 +182,8 @@ export function createORPF(opts) {
         abytes(proof, 2 * Fn.BYTES);
         const { M, Z } = computeComposites(B, C, D, ctx);
         const [c, s] = [proof.subarray(0, Fn.BYTES), proof.subarray(Fn.BYTES)].map((f) => Fn.fromBytes(f));
-        const t2 = Point.BASE.multiply(s).add(B.multiply(c)); // s*G + c*B
-        const t3 = M.multiply(s).add(Z.multiply(c)); // s*M + c*Z
+        const t2 = msm([Point.BASE, B], [s, c]); // s*G + c*B
+        const t3 = msm([M, Z], [s, c]); // s*M + c*Z
         const expectedC = challengeTranscript(B, M, Z, t2, t3, ctx);
         if (!Fn.eql(c, expectedC))
             throw new Error('proof verification failed');
@@ -149,18 +194,38 @@ export function createORPF(opts) {
         return { secretKey: Fn.toBytes(skS), publicKey: pkS.toBytes() };
     }
     function deriveKeyPair(ctx, seed, info) {
+        // RFC 9497 §3.2.1 defines `seed[32]`; reject other sizes here because this public API already
+        // documents a 32-byte seed instead of generic input keying material.
+        abytes(seed, 32, 'seed');
+        info = inputBytes('keyInfo', info);
         const dst = concatBytes(asciiToBytes('DeriveKeyPair'), ctx);
         const msg = concatBytes(seed, encode(info), Uint8Array.of(0));
         for (let counter = 0; counter <= 255; counter++) {
             msg[msg.length - 1] = counter;
-            const skS = opts.hashToScalar(msg, { DST: dst });
+            const skS = hashToScalar(msg, { DST: dst });
             if (Fn.is0(skS))
                 continue; // should not happen
-            return { secretKey: Fn.toBytes(skS), publicKey: Point.BASE.multiply(skS).toBytes() };
+            return {
+                secretKey: Fn.toBytes(skS),
+                publicKey: Point.BASE.multiply(skS).toBytes(),
+            };
         }
         throw new Error('Cannot derive key');
     }
+    const pointLength = Point.BASE.toBytes().length;
+    const wirePoint = (label, bytes) => {
+        const point = Point.fromBytes(bytes);
+        // RFC 9497 §3.3 says applications MUST reject group-identity Elements received over the wire
+        // after deserialization, even if the suite decoder itself accepts the identity encoding.
+        if (point.equals(Point.ZERO))
+            throw new Error(label + ' point at infinity');
+        // RFC 9497 suites use the fixed-length SerializeElement encoding.
+        if (bytes.length !== pointLength)
+            throw new RangeError(label + ' point encoding');
+        return point;
+    };
     function blind(ctx, input, rng = randomBytes) {
+        input = inputBytes('input', input);
         const blind = randomScalar(rng);
         const inputPoint = hashToGroup(input, ctx);
         if (inputPoint.equals(Point.ZERO))
@@ -168,41 +233,50 @@ export function createORPF(opts) {
         const blinded = inputPoint.multiply(blind);
         return { blind: Fn.toBytes(blind), blinded: blinded.toBytes() };
     }
+    const secretScalar = (bytes) => {
+        const scalar = Fn.fromBytes(bytes);
+        // RFC 9497 §§2.1, 3.2.1: server secret keys must be non-zero scalars in [1, n - 1].
+        if (!Fn.isValidNot0(scalar))
+            throw new RangeError('secretKey must be non-zero');
+        return scalar;
+    };
     function evaluate(ctx, secretKey, input) {
-        const skS = Fn.fromBytes(secretKey);
+        input = inputBytes('input', input);
+        const skS = secretScalar(secretKey);
         const inputPoint = hashToGroup(input, ctx);
         if (inputPoint.equals(Point.ZERO))
             throw new Error('Input point at infinity');
         const unblinded = inputPoint.multiply(skS).toBytes();
         return hashInput(input, unblinded);
     }
-    const oprf = {
+    const oprf = Object.freeze({
         generateKeyPair,
         deriveKeyPair: (seed, keyInfo) => deriveKeyPair(ctxOPRF, seed, keyInfo),
         blind: (input, rng = randomBytes) => blind(ctxOPRF, input, rng),
         blindEvaluate(secretKey, blindedPoint) {
-            const skS = Fn.fromBytes(secretKey);
-            const elm = Point.fromBytes(blindedPoint);
+            const skS = secretScalar(secretKey);
+            const elm = wirePoint('blinded', blindedPoint);
             return elm.multiply(skS).toBytes();
         },
         finalize(input, blindBytes, evaluatedBytes) {
+            input = inputBytes('input', input);
             const blind = Fn.fromBytes(blindBytes);
-            const evalPoint = Point.fromBytes(evaluatedBytes);
-            const unblinded = evalPoint.multiply(Fn.inv(blind)).toBytes();
+            const evalPoint = wirePoint('evaluated', evaluatedBytes);
+            const unblinded = evalPoint.multiply(invertSecret(blind)).toBytes();
             return hashInput(input, unblinded);
         },
         evaluate: (secretKey, input) => evaluate(ctxOPRF, secretKey, input),
-    };
-    const voprf = {
+    });
+    const voprf = Object.freeze({
         generateKeyPair,
         deriveKeyPair: (seed, keyInfo) => deriveKeyPair(ctxVOPRF, seed, keyInfo),
         blind: (input, rng = randomBytes) => blind(ctxVOPRF, input, rng),
         blindEvaluateBatch(secretKey, publicKey, blinded, rng = randomBytes) {
             if (!Array.isArray(blinded))
                 throw new Error('expected array');
-            const skS = Fn.fromBytes(secretKey);
-            const pkS = Point.fromBytes(publicKey);
-            const blindedPoints = blinded.map(Point.fromBytes);
+            const skS = secretScalar(secretKey);
+            const pkS = wirePoint('public key', publicKey);
+            const blindedPoints = blinded.map((i) => wirePoint('blinded', i));
             const evaluated = blindedPoints.map((i) => i.multiply(skS));
             const proof = generateProof(ctxVOPRF, skS, pkS, blindedPoints, evaluated, rng);
             return { evaluated: evaluated.map((i) => i.toBytes()), proof };
@@ -214,26 +288,35 @@ export function createORPF(opts) {
         finalizeBatch(items, publicKey, proof) {
             if (!Array.isArray(items))
                 throw new Error('expected array');
-            const pkS = Point.fromBytes(publicKey);
-            const blindedPoints = items.map((i) => i.blinded).map(Point.fromBytes);
-            const evalPoints = items.map((i) => i.evaluated).map(Point.fromBytes);
+            const pkS = wirePoint('public key', publicKey);
+            const blindedPoints = items.map((i) => wirePoint('blinded', i.blinded));
+            const evalPoints = items.map((i) => wirePoint('evaluated', i.evaluated));
             verifyProof(ctxVOPRF, pkS, blindedPoints, evalPoints, proof);
-            return items.map((i) => oprf.finalize(i.input, i.blind, i.evaluated));
+            // Same unblind+hash as oprf.finalize(), but reuses the evaluated points already decoded
+            // (and identity-checked) for verifyProof instead of deserializing each one again.
+            return items.map((i, j) => {
+                const input = inputBytes('input', i.input);
+                const blind = Fn.fromBytes(i.blind);
+                const unblinded = evalPoints[j].multiply(invertSecret(blind)).toBytes();
+                return hashInput(input, unblinded);
+            });
         },
         finalize(input, blind, evaluated, blinded, publicKey, proof) {
             return this.finalizeBatch([{ input, blind, evaluated, blinded }], publicKey, proof)[0];
         },
         evaluate: (secretKey, input) => evaluate(ctxVOPRF, secretKey, input),
-    };
+    });
     // NOTE: info is domain separation
     const poprf = (info) => {
+        info = copyBytes(inputBytes('info', info));
         const m = hashToScalarPrefixed(encode('Info', info), ctxPOPRF);
         const T = Point.BASE.multiply(m);
-        return {
+        return Object.freeze({
             generateKeyPair,
             deriveKeyPair: (seed, keyInfo) => deriveKeyPair(ctxPOPRF, seed, keyInfo),
             blind(input, publicKey, rng = randomBytes) {
-                const pkS = Point.fromBytes(publicKey);
+                input = inputBytes('input', input);
+                const pkS = wirePoint('public key', publicKey);
                 const tweakedKey = T.add(pkS);
                 if (tweakedKey.equals(Point.ZERO))
                     throw new Error('tweakedKey point at infinity');
@@ -251,12 +334,12 @@ export function createORPF(opts) {
             blindEvaluateBatch(secretKey, blinded, rng = randomBytes) {
                 if (!Array.isArray(blinded))
                     throw new Error('expected array');
-                const skS = Fn.fromBytes(secretKey);
+                const skS = secretScalar(secretKey);
                 const t = Fn.add(skS, m);
-                // "Hence, this error can be a signal for the server to replace its private key". We throw inside,
-                // should be impossible.
-                const invT = Fn.inv(t);
-                const blindedPoints = blinded.map(Point.fromBytes);
+                // "Hence, this error can be a signal for the server to replace its
+                // private key". We throw inside; this should be impossible.
+                const invT = invertSecret(t);
+                const blindedPoints = blinded.map((i) => wirePoint('blinded', i));
                 const evalPoints = blindedPoints.map((i) => i.multiply(invT));
                 const tweakedKey = Point.BASE.multiply(t);
                 const proof = generateProof(ctxPOPRF, t, tweakedKey, evalPoints, blindedPoints, rng);
@@ -269,29 +352,31 @@ export function createORPF(opts) {
             finalizeBatch(items, proof, tweakedKey) {
                 if (!Array.isArray(items))
                     throw new Error('expected array');
-                const evalPoints = items.map((i) => i.evaluated).map(Point.fromBytes);
-                verifyProof(ctxPOPRF, Point.fromBytes(tweakedKey), evalPoints, items.map((i) => i.blinded).map(Point.fromBytes), proof);
+                const inputs = items.map((i) => inputBytes('input', i.input));
+                const evalPoints = items.map((i) => wirePoint('evaluated', i.evaluated));
+                verifyProof(ctxPOPRF, wirePoint('tweakedKey', tweakedKey), evalPoints, items.map((i) => wirePoint('blinded', i.blinded)), proof);
                 return items.map((i, j) => {
                     const blind = Fn.fromBytes(i.blind);
-                    const point = evalPoints[j].multiply(Fn.inv(blind)).toBytes();
-                    return hashInput(i.input, info, point);
+                    const point = evalPoints[j].multiply(invertSecret(blind)).toBytes();
+                    return hashInput(inputs[j], info, point);
                 });
             },
             finalize(input, blind, evaluated, blinded, proof, tweakedKey) {
                 return this.finalizeBatch([{ input, blind, evaluated, blinded }], proof, tweakedKey)[0];
             },
             evaluate(secretKey, input) {
-                const skS = Fn.fromBytes(secretKey);
+                input = inputBytes('input', input);
+                const skS = secretScalar(secretKey);
                 const inputPoint = hashToGroup(input, ctxPOPRF);
                 if (inputPoint.equals(Point.ZERO))
                     throw new Error('Input point at infinity');
                 const t = Fn.add(skS, m);
-                const invT = Fn.inv(t);
+                const invT = invertSecret(t);
                 const unblinded = inputPoint.multiply(invT).toBytes();
                 return hashInput(input, info, unblinded);
             },
-        };
+        });
     };
-    return Object.freeze({ name, oprf, voprf, poprf, __tests: { Fn } });
+    const res = { name, oprf, voprf, poprf, __tests: Object.freeze({ Fn, invertSecret }) };
+    return Object.freeze(res);
 }
-//# sourceMappingURL=oprf.js.map
