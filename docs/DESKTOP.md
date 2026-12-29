@@ -41,7 +41,17 @@ For Mac computers with M1, M2, M3, M4, or any later Apple Silicon chip, choose
 Apple has announced the end of general Rosetta compatibility starting with macOS
 28. Check Finder > Get Info > Kind if macOS warns that an Apple Silicon update is
 required. CI verifies the executable and all bundled Mach-O helpers in the
-actual DMG before upload. This is separate from notarization.
+actual DMG before upload, including its ad-hoc signature. Both DMGs are packaged
+on the Intel macOS runner from the pinned Electron runtime using explicit
+architecture flags. The host smoke test validates the hardened renderer and
+encryption round trip; it is not an ARM64 runtime test. A separate **Enclave
+Apple Silicon validation** workflow downloads the exact ARM64 DMG and renderer
+from each successful main-branch push, checks the package on an ARM64 runner,
+runs the native Electron smoke test and launches the installed app. Retry that
+workflow independently if Apple Silicon runners are unavailable. A missing
+native runner no longer blocks packaging or publishing the architecture-verified
+installers; native validation status is reported separately. This is separate
+from notarization.
 
 Electron and build tooling are pinned in desktop/package-lock.json; the runtime
 binary and all browser assets are included in each installed app. No server
