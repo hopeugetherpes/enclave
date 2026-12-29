@@ -4,12 +4,14 @@ set -euo pipefail
 image=${1:?Provide DMG path}
 arch=${2:?Provide arm64 or x86_64}
 [[ "$arch" == arm64 || "$arch" == x86_64 ]]
+hdiutil verify "$image" -quiet
 mount=$(mktemp -d)
 cleanup() { hdiutil detach "$mount" -quiet || true; rmdir "$mount" 2>/dev/null || true; }
 trap cleanup EXIT
 hdiutil attach "$image" -readonly -nobrowse -mountpoint "$mount" -quiet
 app="$mount/Enclave.app"
 [[ -f "$app/Contents/MacOS/Enclave" ]]
+codesign --verify --deep --strict "$app"
 count=0
 while IFS= read -r -d '' binary; do
   if [[ $(file -b "$binary") == *Mach-O* ]]; then

@@ -1,0 +1,93 @@
+name: Enclave Apple Silicon validation
+
+on:
+  workflow_run:
+    workflows: ["Enclave Desktop"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  native:
+    name: Validate packaged ARM64 DMG and native runtime
+    # Never execute artifacts from forks or PRs in a workflow_run context.
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.event == 'push'
+    runs-on: ${{ github.run_attempt == 1 && 'macos-15' || 'macos-26' }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.x
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: desktop-renderer
+          path: desktop/renderer
+          github-token: ${{ github.token }}
+          run-id: ${{ github.event.workflow_run.id }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: desktop-installer-mac-arm64
+          path: desktop/dist
+          github-token: ${{ github.token }}
+          run-id: ${{ github.event.workflow_run.id }}
+      - name: Verify native Apple Silicon package
+        working-directory: desktop
+        shell: bash
+        run: |
+          test "$(uname -m)" = arm64
+          shopt -s nullglob
+          files=(dist/*.dmg)
+          [[ ${#files[@]} -eq 1 ]]
+          bash verify-mac-dmg.sh "${files[0]}" arm64
+      - name: Install pinned dependencies and Electron on ARM64
+        working-directory: desktop
+        run: |
+          npm ci --ignore-scripts
+          npm audit --audit-level high
+          npm test
+          node node_modules/electron/install.js
+      - name: Native hardened renderer and encryption smoke test
+        working-directory: desktop
+        run: npm run smoke
+      - name: Install and launch the actual packaged app
+        working-directory: desktop
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(dist/*.dmg)
+          [[ ${#files[@]} -eq 1 ]]
+          mount_dir=$(mktemp -d)
+          install_dir=$(mktemp -d)
+          app_pid=''
+          cleanup() {
+            if [[ -n "$app_pid" ]]; then kill "$app_pid" 2>/dev/null || true; wait "$app_pid" 2>/dev/null || true; fi
+            hdiutil detach "$mount_dir" -quiet 2>/dev/null || true
+            rm -rf "$mount_dir" "$install_dir"
+          }
+          trap cleanup EXIT
+          hdiutil attach "${files[0]}" -readonly -nobrowse -mountpoint "$mount_dir" -quiet
+          ditto "$mount_dir/Enclave.app" "$install_dir/Enclave.app"
+          hdiutil detach "$mount_dir" -quiet
+          app="$install_dir/Enclave.app"
+          codesign --verify --deep --strict "$app"
+          "$app/Contents/MacOS/Enclave" > "$install_dir/launch.log" 2>&1 &
+          app_pid=$!
+          sleep 10
+          if ! kill -0 "$app_pid" 2>/dev/null; then
+            cat "$install_dir/launch.log"
+            exit 1
+          fi
+          echo "Packaged Enclave launched on Apple Silicon."

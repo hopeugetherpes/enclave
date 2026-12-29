@@ -98,7 +98,9 @@ jobs:
           - os: windows-2025
             platform: windows-x64
             flags: --win --x64
-          - os: macos-15
+          # Build ARM64 DMGs on the available Intel macOS image. Electron provides
+          # a pinned ARM64 runtime; no native production modules are compiled.
+          - os: macos-15-intel
             platform: mac-arm64
             flags: --mac --arm64
           - os: macos-15-intel
@@ -130,9 +132,15 @@ jobs:
       - name: Smoke test on Linux with sandbox enabled
         if: runner.os == 'Linux'
         run: xvfb-run -a npm run smoke
-      - name: Smoke test on macOS and Windows
+      - name: Smoke test on the host (macOS Intel or Windows)
         if: runner.os != 'Linux'
         run: npm run smoke
+      - name: Validate cross-packaging prerequisites
+        if: matrix.platform == 'mac-arm64'
+        shell: bash
+        run: |
+          test "$(uname -m)" = x86_64
+          node -e 'const p=require("./package.json"); for (const k of ["dependencies","optionalDependencies"]) if (Object.keys(p[k] || {}).length) throw Error("Review native dependencies before cross-packaging ARM64")'
       - name: Package for target OS
         run: npm run package -- ${{ matrix.flags }}
       - name: Verify native architecture of packaged macOS application and helpers
@@ -261,5 +269,5 @@ jobs:
           gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" --latest=false "${flags[@]}" \
             --title "Enclave Desktop ${RELEASE_TAG#desktop-v}" \
-            --notes "Desktop edition built from ${GITHUB_SHA}. Windows and Linux x64; macOS Intel and Apple Silicon. macOS is ad-hoc signed, not notarized; Windows installers are not Authenticode-signed. Verify the SHA256SUMS and Sigstore bundle. See docs/DESKTOP.md for details." \
+            --notes "Desktop edition built from ${GITHUB_SHA}. Windows and Linux x64; macOS Intel and Apple Silicon. macOS is ad-hoc signed, not notarized; Windows installers are not Authenticode-signed. The ARM64 DMG architecture is verified before publication; native Apple Silicon execution is checked independently by the Apple Silicon validation workflow. Verify the SHA256SUMS and Sigstore bundle. See docs/DESKTOP.md for details." \
             dist/*
